@@ -56,6 +56,15 @@ export const DARK = "dark";
 export const CHOICES = [SYSTEM, LIGHT, DARK];
 
 /**
+ * D-203 — WHAT SOMEBODY WHO NEVER CHOSE GETS, and Hannu ruled it: light letters on a dark
+ * page. Until then it was "whatever the phone says". ⚠️ SO "System default" IS NOW A
+ * CHOICE LIKE THE OTHER TWO AND HAS TO BE WRITTEN DOWN: it used to be stored as nothing at
+ * all, and nothing now means dark. `app/theme-boot.js` makes the same decision and cannot
+ * import this; `test/theme.mjs` runs both and compares the answers.
+ */
+export const DEFAULT = DARK;
+
+/**
  * Ghost mode's choice, for as long as the tab lives.
  *
  * ⚠️ IN MEMORY RATHER THAN IN `sessionStorage`, which would have been the obvious
@@ -74,10 +83,17 @@ export function current() {
   if (volatile) return volatile;
   try {
     const stored = localStorage.getItem(THEME_KEY);
-    return CHOICES.includes(stored) ? stored : SYSTEM;
+    return CHOICES.includes(stored) ? stored : DEFAULT;
   } catch {
-    return SYSTEM;
+    return DEFAULT;
   }
+}
+
+/** Which of the two is on the screen now, with "follow the phone" already answered. */
+export function showing() {
+  const choice = current();
+  if (choice !== SYSTEM) return choice;
+  return globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? DARK : LIGHT;
 }
 
 /**
@@ -114,18 +130,17 @@ export function choose(choice, { ghost = false } = {}) {
   }
   volatile = null;
   try {
-    if (choice === SYSTEM) localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, choice);
+    localStorage.setItem(THEME_KEY, choice);
   } catch {
-    // Applied but not remembered. The next load follows the phone again, which is
-    // the same outcome as never having chosen — no state is left half-written.
+    // Applied but not remembered. The next load is dark again, which is the same
+    // outcome as never having chosen — no state is left half-written.
   }
 }
 
 /**
  * §7.8's endings. ⚠️ IT DOES NOT REPAINT: "end here" hands the browser back, and
  * yanking the page from dark to light at that moment would be a visible event
- * with no meaning attached to it. The mark is gone; the next load follows the phone.
+ * with no meaning attached to it. The mark is gone; the next load is `DEFAULT`.
  */
 export function forget() {
   volatile = null;

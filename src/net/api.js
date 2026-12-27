@@ -119,6 +119,14 @@ export function createApi({ baseUrl = "", fetchImpl, timeoutMs = DEFAULT_TIMEOUT
       // Found by the 2026-08-24 outside review.
       if (res.status !== 204) text = await res.text();
     } catch (err) {
+      // ⚠️⚠️ A REQUEST THE CALLER STOPPED IS NOT A LOST NETWORK. The line at the top of this
+      // function hands on the caller's reason when the stop came before the request left; a
+      // stop that came while it was on its way arrived here as a `NetworkError`, so pressing
+      // Cancel read as "The connection dropped ... the invite link is still good" about a link
+      // that had just been deleted. Which of the two happened was a matter of milliseconds, and
+      // on a local server it was never this one. Our own fifteen-second deadline is not the
+      // caller's stop and stays what it was. Found on the live site, 2026-12-27.
+      if (signal?.aborted) throw signal.reason ?? new Error("aborted");
       throw new NetworkError(`${method} ${path}: ${err?.message ?? "request failed"}`, err);
     } finally {
       clearTimeout(timer);

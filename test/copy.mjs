@@ -418,7 +418,7 @@ check(`§7.4's cap is ${MAX_CANDIDATE_SETS} sets`, copy.phrase.capReached.includ
     // with the same five words still had to come and ask. That is the exemption style
     // working — the regex is a sentence, not a permission for the digit "2".
     /^2 devices disagreed about which invite link/,
-    /^2 devices renamed a conversation at the same moment/,
+    /^2 devices renamed a chat at the same moment/,
     /It holds 3 things: a \[mailbox\]/,
   ];
 
@@ -961,7 +961,7 @@ check(
 
 check(
   "and the next step is a new conversation, because §3's links are single-use",
-  /new conversation/.test(copy.closing.startAnother),
+  /new chat/.test(copy.closing.startAnother),
   copy.closing.startAnother
 );
 
@@ -1091,7 +1091,7 @@ const claimsErasure = (text) =>
       !/\b(not|never|no|without)\b/i.test(clause));
 
 const TAB_LOSS = {
-  offer: copy.ghost.offer,
+  card: copy.keep.tabWhat,
   offerWhat: copy.ghost.offerWhat,
   what: copy.ghost.what,
   cost: copy.ghost.cost,
@@ -1118,8 +1118,9 @@ check(
 // different defect with better paperwork.
 check(
   "⭐⭐ while the cost is still stated plainly — the warning was never the problem",
-  /(usually|almost always|expect)/i.test(`${copy.ghost.offer} ${copy.ghost.offerWhat} ${copy.ghost.cost}`),
-  copy.ghost.offer
+  /(usually|almost always|expect)/i.test(copy.keep.tabWhat) &&
+    /(usually|almost always|expect)/i.test(`${copy.ghost.offerWhat} ${copy.ghost.cost}`),
+  copy.keep.tabWhat
 );
 
 check(
@@ -1297,18 +1298,18 @@ check(
  * own words, on the screen a person meets most often. */
 check(
   "⭐⭐ the two lift labels are different sentences, one per screen",
-  copy.lock.show !== copy.lock.showList && /conversation\b/.test(copy.lock.show) && /conversations\b/.test(copy.lock.showList),
+  copy.lock.show !== copy.lock.showList && /chat\b/.test(copy.lock.show) && /chats\b/.test(copy.lock.showList),
   `${copy.lock.show} · ${copy.lock.showList}`
 );
 check(
   "⚠️ and the list one agrees with the ask above it, which is plural",
-  /show your conversations/i.test(copy.pin.coverAsk) && /conversations/.test(copy.lock.showList),
+  /show your chats/i.test(copy.pin.coverAsk) && /chats/.test(copy.lock.showList),
   `${copy.pin.coverAsk} · ${copy.lock.showList}`
 );
 
 check(
   "⭐⭐ Ghost's version says there is no KEY behind it",
-  /Ghost mode has no KEY/.test(joined(copy.lock.coveredWhat)) && /ending the conversation/.test(joined(copy.lock.coveredWhat)),
+  /Ghost mode has no KEY/.test(joined(copy.lock.coveredWhat)) && /ending the chat/.test(joined(copy.lock.coveredWhat)),
   joined(copy.lock.coveredWhat)
 );
 check(
@@ -1459,6 +1460,13 @@ for (const [name, html] of pages) {
     `${name} — ${introduces ? "explains the name to a first-time reader" : "does not re-explain the name on the way out"}`,
     html.includes(`<p class="gloss">${copy.product.gloss}</p>`) === introduces
   );
+  if (introduces) {
+    check(
+      "⭐ index.html — the title and the description are the ones in `copy.js` (D-203)",
+      html.includes(`<title>${copy.product.pageTitle}</title>`) && html.includes(`<meta name="description" content="${copy.product.pageDescription}" />`),
+      `${copy.product.pageTitle} · ${copy.product.pageDescription}`
+    );
+  }
   check(`${name} — and \`lpm\` is not shown to anybody as a heading or a title`, !/<title>[^<]*\blpm\b|<h1[^>]*>\s*lpm\s*</i.test(html));
 }
 
@@ -1714,7 +1722,7 @@ for (const [name, html] of pages) {
   // downgrade is not. The most thorough ending manufactures §7.3.2's rollback precondition.
   check(
     "⛔⛔ and it still discloses the check it destroys — §7.8 requires the warning",
-    /out-of-date conversation list/i.test(copy.ending.thoroughConfirm),
+    /out-of-date chat list/i.test(copy.ending.thoroughConfirm),
     copy.ending.thoroughConfirm
   );
 
@@ -1904,7 +1912,7 @@ check(
   // The property is unchanged and is the important half: the sentence may not stop
   // at "cannot read", it has to say what makes that true. A check written against
   // the old noun would now fail on prose that states the same fact more clearly.
-  /cannot read your conversation/.test(read(copy.server.cannotRead)) &&
+  /cannot read your chat/.test(read(copy.server.cannotRead)) &&
     /Nothing that could open it ever reaches/.test(read(copy.server.cannotRead)),
   read(copy.server.cannotRead)
 );
@@ -2052,6 +2060,16 @@ check(
  * change to `MESSAGE_TTL_S` that reached only one of them would leave two true-looking
  * sentences disagreeing, on screens a person meets ten minutes apart.
  */
+check(
+  "⭐⭐ D-203 — the front page says it too, from the same constant and in the same unit",
+  copy.start.promise.includes(`auto-delete after ${copy.span(MESSAGE_TTL_S)}.`) && !/100|secure/i.test(Object.values(copy.start).join(" ")),
+  copy.start.promise
+);
+check(
+  "⚠️⚠️ and the screen with the KEY on it says that nobody can bring it back (D-110's fact, moved with the reader)",
+  /We do not have your KEY/.test(copy.phrase.nobodyHasIt) && /cannot help you if you lose it/.test(copy.phrase.nobodyHasIt),
+  copy.phrase.nobodyHasIt
+);
 {
   const gate = copy.product.what.map(read).join(" ");
   check(
@@ -2360,19 +2378,19 @@ section("what the fourteen new observations changed");
 
 check(
   "⭐⭐⭐ feedback 5 and 10 — §7.8's control on the LIST does not call itself a conversation",
-  !/conversation/i.test(copy.ending.control) && !/conversation/i.test(copy.ending.thoroughControl),
+  !/conversation|chat/i.test(copy.ending.control) && !/conversation|chat/i.test(copy.ending.thoroughControl),
   `${copy.ending.control} · ${copy.ending.thoroughControl}`
 );
 
 check(
   "⚠️ and its confirmation opens by saying nothing is ended and nobody is told",
-  /No conversation is ended and nobody is told/.test(copy.ending.confirm),
+  /No chat is ended and nobody is told/.test(copy.ending.confirm),
   copy.ending.confirm
 );
 
 check(
   "⚠️ while §7.6's control still does end a conversation, because there it is the only one",
-  /conversation/i.test(copy.ghost.end),
+  /chat/i.test(copy.ghost.end),
   copy.ghost.end
 );
 
@@ -2406,14 +2424,14 @@ check(
 // property, not the words: the sentence still names what was said.
 check(
   "⭐ feedback 1 — the closing notice says what the other person was told",
-  /ended the conversation/.test(copy.closing.sent),
+  /ended the chat/.test(copy.closing.sent),
   copy.closing.sent
 );
 
 check(
   "⭐ feedback 6 — Ghost mode is called Ghost mode, on the offer and on the screen",
-  /Ghost mode/.test(copy.ghost.offer) && /Ghost mode/.test(copy.ghost.title),
-  `${copy.ghost.offer} · ${copy.ghost.title}`
+  /Ghost mode/.test(copy.keep.tab) && /Ghost mode/.test(copy.invited.ghost) && /Ghost mode/.test(copy.ghost.title),
+  `${copy.keep.tab} · ${copy.invited.ghost} · ${copy.ghost.title}`
 );
 
 check(
@@ -2432,15 +2450,15 @@ check(
 );
 
 check(
-  "⭐ feedback 14 — 'Set up' says what is being set up",
-  copy.nav.setUp !== "Set up" && /KEY/.test(copy.nav.setUp),
-  copy.nav.setUp
+  "⭐ feedback 14 — the choice of a KEY says what a person has to do for it, and what it does not bring back",
+  /KEY/.test(copy.keep.key) && copy.keep.keyWhat.includes(`write down ${PHRASE_WORDS} words`) && /Old messages do not come back/.test(copy.keep.keyWhat),
+  copy.keep.keyWhat
 );
 
 check(
-  "⭐⭐ feedback 3 — arriving with a link re-labels all three choices, Ghost mode included",
-  ["setUp", "haveOne", "ghost"].every((k) => /^Open it/.test(copy.nav.arrived[k])),
-  Object.values(copy.nav.arrived).join(" · ")
+  "⭐⭐ feedback 3 — arriving with an invitation re-labels all three ways in, Ghost mode included",
+  ["go", "withKey", "ghost"].every((k) => /^Join/.test(copy.invited[k])),
+  Object.values(copy.invited).join(" · ")
 );
 
 // ⚠️⚠️ FEEDBACK 12's SENTENCE WAS TRUE UNTIL §3.4.1b SHIPPED AND THEN NOBODY NOTICED.
@@ -2453,15 +2471,33 @@ check(
   /Keep this tab open/.test(copy.pairing.keepOpen.ghost) && /new one/.test(copy.pairing.keepOpen.ghost),
   copy.pairing.keepOpen.ghost
 );
+// ⚠️ D-203: Kept's paragraph is gone from the page and its three facts are not. How long is
+// in `linkIsOnce`, the way to cancel is a button beside it, and "carry on" is said by
+// `resume.made` at the moment it is true.
 check(
-  "⭐⭐⭐ and Kept no longer claims closing the browser loses the pairing",
-  !/Keep this tab open/.test(copy.pairing.keepOpen.kept) && /carry on/.test(copy.pairing.keepOpen.kept),
-  copy.pairing.keepOpen.kept
+  "⭐⭐⭐ Kept is not told that closing the browser loses the pairing, and is told where to come back to",
+  copy.pairing.keepOpen.kept === undefined && /Come back to this page/.test(copy.pairing.comeBack) && /carry on/.test(copy.pairing.resume.made),
+  copy.pairing.comeBack
 );
 check(
-  "⭐⭐ Kept tells the creator how long the link stays openable, and to cancel it if it went astray",
-  copy.pairing.keepOpen.kept.includes(copy.span(PAIRING_TTL_SECONDS)) && /cancel it/.test(copy.pairing.keepOpen.kept),
-  copy.pairing.keepOpen.kept
+  "⭐⭐ and the page still says how long the link lasts, and offers to cancel it",
+  copy.pairing.linkIsOnce.includes(copy.span(PAIRING_TTL_SECONDS)) && /^Cancel/.test(copy.pairing.cancelLink),
+  `${copy.pairing.linkIsOnce} · ${copy.pairing.cancelLink}`
+);
+check(
+  "⚠️⚠️ D-203 — a short label may not hide that the invite link stops working",
+  /invite link stops working/.test(copy.pairing.toCodeConfirm) && /\?$/.test(copy.pairing.toCodeConfirm),
+  copy.pairing.toCodeConfirm
+);
+check(
+  "⭐⭐ the friend who waits is told what to do about it",
+  /Tell your friend/.test(copy.pairing.friendAway.body),
+  copy.pairing.friendAway.body
+);
+check(
+  "⚠️ and the words that travel with the link promise nothing the product does not do",
+  !/100|secure|anonym|untrace/i.test(copy.pairing.shareText),
+  copy.pairing.shareText
 );
 check(
   "⭐ the spoken code says the same two things, because it is the same two modes",
@@ -2592,6 +2628,8 @@ section("what the third round changed");
     ["panic.keeps", "the dates the conversations were deleted"],
     ["panic.reach", "conversations"],
     ["panic.told", "conversations"],
+    // D-203: "You write down 8 words. They bring your chats back": the words. Read and ruled.
+    ["keep.keyWhat", "the 8 words"],
     ["panic.otherSide", "the other people — genuinely plural, one per conversation"],
     ["phrase.capReached", "candidate phrases"],
     // D-202: *"all 10 sets of 6 and cannot show them again"* — the sets. Read and ruled,
@@ -2702,7 +2740,7 @@ check(
  */
 check(
   "⭐⭐ feedback 4 — the panic action does not promise to delete 'everything'",
-  !/everything/i.test(copy.panic.fromGate) && /conversation/i.test(copy.panic.fromGate),
+  !/everything/i.test(copy.panic.fromGate) && /chats/i.test(copy.panic.fromGate),
   copy.panic.fromGate
 );
 
@@ -2933,7 +2971,17 @@ section("what the fourth round changed");
 // strictly stronger and is only visible if you notice the filter shrinking.
 {
   const linky = everySentence().filter(([, s]) => /\blinks?\b/i.test(s));
-  const unnamed = linky.filter(([, s]) => !/invite link/i.test(s));
+  /**
+   * ⚠️ D-203 — THE FRONT PAGE AND THE PAGE WITH THE LINK ON IT, by path and with the reason.
+   * Hannu ruled these sentences from the drawings of 27.12.2026. On the link's own page the
+   * thing is in a box above the words, so there is nothing else "the link" could mean; on
+   * the front page "Send a link" says what a person does, before there is one to name.
+   * ⚠️ A list and not a pattern: a new sentence still has to come and ask.
+   */
+  const atTheLink = new Set(["start.title", "product.pageDescription", "pairing.sendTitle", "pairing.linkIsOnce", "pairing.comeBack", "pairing.share", "pairing.toCode", "pairing.cancelLink"]);
+  const unnamed = linky.filter(([path, s]) => !/invite link/i.test(s) && !atTheLink.has(path));
+  const spent = [...atTheLink].filter((path) => !linky.some(([p, s]) => p === path && !/invite link/i.test(s)));
+  equal("⚠️ and no exemption outlives the sentence it was given to", spent.join(" "), "");
 
   check(
     `⭐⭐ ${linky.length} sentences mention a link and every one of them names it`,
@@ -2943,10 +2991,10 @@ section("what the fourth round changed");
 
   check(
     "⭐ the controls a person clicks say it too",
-    /invite link/i.test(copy.pairing.copy) &&
+    /invite link/i.test(copy.pairing.copyLink) &&
       /invite link/i.test(copy.ghost.start) &&
       /invite link/i.test(copy.openLink.control),
-    [copy.pairing.copy, copy.ghost.start, copy.openLink.control].join(" | ")
+    [copy.pairing.copyLink, copy.ghost.start, copy.openLink.control].join(" | ")
   );
 
   // ⚠️⚠️ THE EXCEPTION IS NOW A PROHIBITION, WHICH IS THE OPPOSITE OF DELETING THE
@@ -3217,11 +3265,9 @@ section("§2.1.2 — the QR symbol's two lines");
 const qrWhat = read(copy.pairing.qr.what);
 const qrRoom = read(copy.pairing.qr.room);
 
-check(
-  "⭐ the control names the SITUATION, not the technology — the same test `toCode` passes",
-  !/\b(QR|barcode|scan|camera|square)\b/i.test(read(copy.pairing.toQr)),
-  read(copy.pairing.toQr)
-);
+// ⚠️ D-203 REVERSED THIS CHECK. It used to forbid the words "QR code"; Hannu ruled them from
+// the drawings, where the button stands beside Share and Copy and the question is HOW.
+check("the control and its undoing use one name for the picture", /QR code/.test(copy.pairing.toQr) && /QR code/.test(copy.pairing.qr.hide), copy.pairing.qr.hide);
 
 // ⭐ THIS IS THE CHECK THAT KEEPS THE PANEL FROM GROWING A SECOND COPY OF THE LINK'S
 // FACTS. "The same invite link" inherits once / one person / ten minutes from
@@ -3296,26 +3342,16 @@ check(
 );
 
 /**
- * ⭐⭐ THE GATE MUST NAME WHAT THE PERSON WAS ACTUALLY SENT, and for one round it did
- * not: somebody who had just typed in a spoken code was told *"Somebody sent you an
- * invite LINK"*. Found by driving two browsers all the way through the flow, and
- * findable no other way — the string is correct everywhere it was ever looked at,
- * and every check in this file passed on it.
- *
- * ➡️ D-018 cuts both ways. Naming one thing consistently is worth nothing if it is
- * not the thing in front of the reader.
+ * ⭐⭐ THE FRIEND'S PAGE MAY NOT NAME WHAT THE PERSON WAS SENT, because it does not know: an
+ * invite link and a spoken code both lead here. For one round it told somebody who had just
+ * typed in a code that they had been sent a link. D-203 has one sentence for both, so what
+ * is checked is that it commits to neither.
  */
-{
-  const link = read(copy.pairing.arrived);
-  const code = read(copy.pairing.arrivedCode);
-  check("⭐⭐ the arrival sentence has a version for each of §2's two secrets", link !== code, code);
-  check("the link one names the invite link", /invite link/.test(link) && !/\bcode\b/.test(link), link);
-  check("⚠️ and the code one does NOT say link", /\bcode\b/.test(code) && !/link/i.test(code), code);
-  check(
-    "both offer the same three ways in, so the choice underneath is unchanged",
-    /Choose how to open it/.test(link) && /Choose how to open it/.test(code)
-  );
-}
+check(
+  "⭐⭐ the friend's page is true for a link and for a code",
+  !/\b(link|code)\b/i.test(Object.values(copy.invited).join(" ")),
+  Object.values(copy.invited).join(" · ")
+);
 
 /**
  * ⚠️⚠️ §3.6.2's SCREEN MAY NOT NAME EITHER OF §2's TWO SECRETS, and the reason is
@@ -3478,7 +3514,7 @@ check(
   check(
     "⚠️⚠️ and the detector still catches the sentence it was written for",
     NAMES_A_DEVICE.test("No changes on your other devices.") &&
-      !NAMES_A_DEVICE.test("No changes to your conversations."),
+      !NAMES_A_DEVICE.test("No changes to your chats."),
     "canary"
   );
   // ⭐ The button is allowed to name them — it says where it LOOKS, not what it found.

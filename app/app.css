@@ -112,6 +112,9 @@
      "not you" everywhere else — see the note at the top of this file. */
   --second: #4c3f7d;
   --second-soft: #f0eef8;
+  --ghost: #e7f8f3;
+  --ghost-line: #008069;
+  --ghost-ink: #111b21;
 
   /* ⚠️ NOT WHATSAPP'S `#ea0038`. That is a notification dot, and this token is
      used for BORDERS AND WORDS — "this is not the person I sent the invite link
@@ -178,6 +181,9 @@
 
     --second: #a99ae2;
     --second-soft: #22212f;
+    --ghost: #e9edef;
+    --ghost-line: #e9edef;
+    --ghost-ink: #111b21;
 
     --alarm: #f15c6d;
     --alarm-soft: #2b1a1d;
@@ -227,6 +233,9 @@
 
   --second: #a99ae2;
   --second-soft: #22212f;
+  --ghost: #e9edef;
+  --ghost-line: #e9edef;
+  --ghost-ink: #111b21;
 
   --alarm: #f15c6d;
   --alarm-soft: #2b1a1d;
@@ -452,12 +461,14 @@ html[lang="fi"] .gloss {
    on the home screen is `#create`, which is now a labelled button at the top of the
    list and louder than it has ever been — an accent ring up here would compete. */
 #bar-menu,
-#bar-back {
+#bar-back,
+#bar-theme {
   background: rgba(128, 128, 128, 0.22);
   box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.34);
 }
 #bar-menu:hover,
-#bar-back:hover { background: rgba(128, 128, 128, 0.34); }
+#bar-back:hover,
+#bar-theme:hover { background: rgba(128, 128, 128, 0.34); }
 #bar-menu[aria-expanded="true"] { background: rgba(128, 128, 128, 0.38); }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -584,21 +595,11 @@ html[lang="fi"] .gloss {
 .lead strong { font-weight: 600; }
 
 /*
-  THE GATE'S OPENING PARAGRAPH, WHICH IS THE ONE SCREEN WHERE THE LEAD CANNOT BE A
-  CLASS IN THE MARKUP.
-
-  `#gate-what` is filled by `prose()` from `copy.product.what` — five paragraphs,
-  built at runtime — so there is no element in `index.html` to mark.
-  The first of them is the product's whole claim: *"haamu is a secure messenger.
-  There are no accounts, no user names and no passwords."* It was rendered
-  identically to the four paragraphs of detail beneath it, which is how a first-time
-  visitor meets a wall rather than a sentence.
-
-  ⚠️ WRITTEN AS A CHILD SELECTOR ON THE ID so that it cannot reach any other
-  `prose()` host — `emphasis.js` marks terms inside these paragraphs and every one
-  of them lives in a `<p>` exactly like this.
+  THE FIRST PARAGRAPH OF `#how`, WHICH `prose()` BUILDS AT RUNTIME from
+  `copy.product.what`, so there is no element in `index.html` to mark as a lead.
+  ⚠️ A child selector on the ID, so that it cannot reach any other `prose()` host.
 */
-#gate-what > p:first-child {
+#how-what > p:first-child {
   font-size: 1.1rem;
   line-height: 1.45;
   margin-bottom: 1rem;
@@ -680,6 +681,49 @@ button.edged { border-color: var(--accent); color: var(--accent); }
      this section's header. 2.9rem still clears the 44px floor. */
   min-height: 2.9rem;
 }
+
+/*
+  D-203. THE FIRST SCREENS, as Hannu ruled them from the drawings of 27.12.2026.
+
+  A `.tall` panel fills the window, so its last row stands at the foot of it and the
+  middle is empty rather than crowded. ⚠️ `flex: 1 0 auto` AND NOT `1 1 auto`: `.screens`
+  is the scroller, and a panel allowed to shrink would squash its own rows on a short
+  window instead of letting the page scroll.
+*/
+.panel.tall { flex: 1 0 auto; display: flex; flex-direction: column; }
+.panel.tall > h2 { font-size: 1.6rem; line-height: 1.2; margin-bottom: 0.9rem; }
+#gate-title { font-size: 1.9rem; }
+.ghostart { flex: 0 0 auto; display: block; width: 8.25rem; height: 6rem; margin: 0.4rem 0 1.4rem; }
+.ghostart .sheet { fill: var(--ghost); stroke: var(--ghost-line); stroke-width: 2; stroke-linejoin: round; }
+.ghostart .ink { fill: var(--ghost-ink); }
+.ghostart .smile { fill: none; stroke: var(--ghost-ink); stroke-width: 2.6; stroke-linecap: round; }
+.ghostart .bubble { fill: var(--accent); }
+.ghostart .dot { fill: var(--on-accent); }
+
+/* Layout only, like `.choices`: the colour is on each button. */
+.bigrow { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.4rem 0 1.2rem; }
+.bigrow .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.panel .bigrow button:not(.term):not(.linkish) { width: 100%; min-height: 3.1rem; font-size: 1.05rem; }
+.bigrow button:not(.secondary) { font-weight: 600; }
+
+/* The last row. `margin-top: auto` is what puts it at the foot of a `.tall` panel. */
+.footlinks { margin-top: auto; padding-top: 0.4rem; border-top: 1px solid var(--line-strong);
+  display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+.footlinks .linkish { min-height: 2.75rem; }
+.linkish.quiet { color: var(--muted); }
+.panel.tall .note { text-wrap: pretty; }
+.footrow { margin-top: auto; padding-top: 1.2rem; display: flex; flex-direction: column; }
+
+.panel .choices button.card:not(.term):not(.linkish) { display: flex; flex-direction: column; gap: 0.35rem;
+  padding: 1rem; border-radius: var(--r-lg); font-weight: 400; line-height: 1.45; }
+.cardhead { font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
+
+.waitbox { margin: 1.1rem 0 1.4rem; padding: 0.85rem 1rem; border-radius: var(--r-lg); background: var(--accent-soft); }
+.waitbox .waithead { position: relative; padding-left: 1.25rem; margin-bottom: 0.35rem; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.waitbox .waithead::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 0.65rem; height: 0.65rem;
+  border-radius: 999px; background: var(--accent); }
+/* `#progress` is `.tall`, and its link box has to reach the foot for `.footlinks` to. */
+#linkbox { flex: 1 0 auto; display: flex; flex-direction: column; }
 
 code, .link {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1610,7 +1654,7 @@ button.term[aria-expanded="true"] { color: var(--accent); border-bottom-style: s
 .banner p + p { margin-top: 0.35rem; }
 
 /* D-085's timings, at the very bottom and folded away by default. */
-.diag { margin-top: 2rem; }
+.diag { margin: 2rem auto 0; padding: 0 1rem 1rem; width: 100%; max-width: 32rem; }
 .diagbox {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;

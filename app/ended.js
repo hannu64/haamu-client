@@ -16,6 +16,7 @@
 import * as copy from "/src/ui/copy.js";
 import * as langs from "/src/ui/lang.js";
 import { setLanguage } from "/src/ui/copy-language.js";
+import * as themes from "/src/ui/theme.js";
 
 /**
  * D-159 — this page speaks the same language as the one the person just left.
@@ -39,6 +40,10 @@ import { setLanguage } from "/src/ui/copy-language.js";
  * language mark there too — so this falls through to the browser's own list, which is
  * the right answer: after that ending there is no record that this person was ever here.
  */
+// D-203: dark unless somebody chose light, as in the app. `ended.css` is dark by itself, so
+// only a person who chose light sees this line do anything.
+document.documentElement.setAttribute("data-theme", themes.showing());
+
 const speaking = langs.resolve();
 setLanguage(speaking);
 langs.apply(speaking);

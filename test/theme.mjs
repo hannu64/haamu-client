@@ -21,7 +21,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { check, equal, section, done } from "./harness.mjs";
-import { THEME_KEY, CHOICES, SYSTEM, LIGHT, DARK } from "../src/ui/theme.js";
+import { THEME_KEY, CHOICES, SYSTEM, LIGHT, DARK, current, choose, forget, showing } from "../src/ui/theme.js";
 
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
 const boot = read("../app/theme-boot.js");
@@ -56,11 +56,40 @@ check(
   /setAttribute\("data-theme",/.test(boot) && !/setAttribute\("data-theme",\s*"system"/.test(boot),
   "data-theme"
 );
-check(
-  "⚠️⚠️ it applies only the two EXPLICIT choices — anything else must mean follow the phone",
-  /choice === "light" \|\| choice === "dark"/.test(boot),
-  "an unrecognised value stamped on <html> would match no rule and leave the page unpainted"
-);
+/**
+ * ⭐⭐⭐ D-203 — THE DEFAULT IS A DECISION WRITTEN IN TWO FILES, so both are RUN and their
+ * answers compared, over everything a browser can hold. Light letters on a dark page is
+ * what somebody who never chose gets; "follow the phone" is a choice like the other two and
+ * is the only one that leaves the attribute off.
+ */
+for (const [held, want] of [[null, DARK], ["light", LIGHT], ["dark", DARK], ["system", null], ["sepia", DARK], [Error, DARK]]) {
+  const localStorage = {
+    getItem() {
+      if (held === Error) throw new Error("site data blocked");
+      return held;
+    },
+  };
+  let stamped = null;
+  const document = { documentElement: { setAttribute: (name, value) => (stamped = name === "data-theme" ? value : "?") } };
+  new Function("localStorage", "document", boot)(localStorage, document);
+  globalThis.localStorage = localStorage;
+  const app = current() === SYSTEM ? null : current();
+  delete globalThis.localStorage;
+  const label = held === Error ? "storage that throws" : JSON.stringify(held);
+  equal(`⭐⭐ ${label}: the boot script and \`theme.js\` paint the same`, `${stamped} ${app}`, `${want} ${want}`);
+}
+{
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  choose(SYSTEM);
+  equal("⚠️⚠️ choosing \"System default\" is written down, because nothing stored now means dark", kept.get(THEME_KEY), SYSTEM);
+  forget();
+  equal("and an ending takes the mark away, which leaves the default", `${kept.size} ${current()}`, `0 ${DARK}`);
+  choose(LIGHT, { ghost: true });
+  equal("⛔ Ghost mode still writes nothing (§7.6)", `${kept.size} ${showing()}`, `0 ${LIGHT}`);
+  forget();
+  delete globalThis.localStorage;
+}
 check(
   "⚠️ and it cannot throw on a browser with site data blocked",
   /try\s*\{[\s\S]*localStorage[\s\S]*\}\s*catch/.test(boot)
@@ -167,6 +196,17 @@ check(
   !/var\(--|color|background/.test(qrRule),
   "a token here inverts the symbol on a dark page, which is outside ISO/IEC 18004"
 );
+
+section("D-203 — the switch in the bar, and the page an ending lands on");
+
+{
+  const app = read("../app/app.js");
+  check("the switch is a button of its own, outside the menu", html.indexOf('id="bar-theme"') > 0 && html.indexOf('id="bar-theme"') < html.indexOf('id="menu"'));
+  check("⚠️ a picture has no name of its own, so both of its names are set", /\$\("bar-theme"\)\.setAttribute\("aria-label", dark \? copy\.menu\.toLight : copy\.menu\.toDark\)/.test(app));
+  check("⛔ and it obeys Ghost mode's rule like the menu does", /showing\(\) === themes\.DARK \? themes\.LIGHT : themes\.DARK, \{ ghost: isGhost\(\) \}/.test(app));
+  const ended = read("../app/ended.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  check("the ending page is dark by itself, and light only for somebody who chose it", /^\s*:root \{\s*color-scheme: dark;/.test(ended) && /:root\[data-theme="light"\]/.test(ended) && !/prefers-color-scheme/.test(ended));
+}
 
 section("the three choices");
 

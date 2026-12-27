@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>haamu</title>
+    <title>haamu: a private chat with one friend</title>
+    <meta name="description" content="Send a link and start chatting. No account, no phone number, no email, nothing to install." />
     <!-- Suppresses the favicon request outright. A 404 in the console of a
          security product is noise that hides the errors that matter. -->
     <link rel="icon" href="data:," />
@@ -134,6 +135,20 @@
           <h1 class="wordmark">haamu</h1>
           <p class="gloss">haamu is Finnish for ghost</p>
         </header>
+        <!--
+          D-203. Hannu, who has used every build: he asked for a dark theme that had been
+          in the ⋮ menu since D-139. A setting nobody finds is not a setting, so the switch
+          stands in the bar. One of the two shapes is on show, and `markTheme()` says which.
+        -->
+        <button id="bar-theme" class="iconbtn">
+          <svg id="theme-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.2" />
+            <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" />
+          </svg>
+          <svg id="theme-moon" class="hidden" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z" />
+          </svg>
+        </button>
         <button id="bar-menu" class="iconbtn" aria-haspopup="true" aria-expanded="false">⋮</button>
         <!--
           §7.6's Ghost mode leaves nothing behind, so it never WRITES a theme
@@ -258,112 +273,95 @@
       <div id="notices"></div>
 
       <!--
-        ⚠️ §7.2 REQUIRES THESE TO BE TWO DIFFERENT INTENTIONS, and it is the whole
-        reason this is a gate rather than one phrase box. A mistyped phrase yields a
-        different K_master, a different roster_id and a 404 — the SAME response as
-        genuine first use. A client that resolved that ambiguity by creating leaves
-        the user with an empty app, two identities, no error, and no way to tell
-        which happened.
+        D-203, THE FRONT PAGE. One thing to press, and it is what the person came for. What
+        haamu IS stands one tap away on `#how`; how the chat is kept is asked on `#keep`,
+        after somebody has said they want one. The sentences are Hannu's, from the drawings
+        of 27.12.2026.
+
+        ⚠️ IT IS ALSO THE PAGE A FRIEND LANDS ON WITH A LINK, in other words and with fewer
+        doors: `showGate()` dresses it from `copy.start` or `copy.invited`.
+
+        ⚠️⚠️ `#gate-quick-row` STAYS FIRST (PROTOCOL §7.5.3, D-200). It is painted only when
+        this browser holds an unlock record, so the one person who sees it has used haamu
+        here and wants the chats, not an introduction. `.choices` is what colours the label.
+
+        ⭐⭐ §7.3.1a REQUIRES THE PANIC ACTION TO BE REACHABLE FROM A DEVICE NEVER USED
+        BEFORE, WITH THE KEY ALONE, so `#go-panic` is here and not only in an open session.
+        A plain quiet link: whoever reaches for it is not in a state to be shouted at.
       -->
-      <section id="gate" aria-labelledby="gate-title" class="panel hidden">
-        <p id="gate-arrived" class="hidden"></p>
-        <!--
-          PROTOCOL §7.5.3 / D-200 — ⚠️⚠️ ABOVE THE TITLE, WHICH LOOKS WRONG UNTIL YOU ASK
-          WHO SEES IT. Everything below this row answers *"what is haamu"*, for somebody
-          who has never used it. This row is painted ONLY when this browser holds an
-          unlock record, so the one person who ever sees it has used haamu here, set this
-          up deliberately, and is looking at five paragraphs of introduction and a button
-          reading "I already have a KEY" between them and their conversations.
-
-          ⚠️ A reload boots to this screen and not to the KEY screen — `showGate()` is the
-          last line of `app.js` — which is the half of D-200 that has nothing to do with
-          the cover.
-
-          ⚠️ `.choices` AND NOT A BARE `<p>`, and that is not tidiness: `.choices button`
-          is where the dark label colour comes from (`app.css`). The same markup outside
-          it renders the accent button's white text on the soft accent fill, which is
-          legible in a diff and nearly invisible on a screen. Found by looking at it.
-        -->
+      <section id="gate" aria-labelledby="gate-title" class="panel tall hidden">
         <div class="choices hidden" id="gate-quick-row">
           <button id="gate-quick-go" class="choice"></button>
         </div>
+        <svg class="ghostart" viewBox="0 0 132 96" aria-hidden="true" focusable="false">
+          <path class="sheet" d="M6 90V42a30 30 0 0 1 60 0v48l-10-8-10 8-10-8-10 8-10-8z" />
+          <ellipse class="ink" cx="28" cy="42" rx="3.6" ry="5" />
+          <ellipse class="ink" cx="46" cy="42" rx="3.6" ry="5" />
+          <path class="smile" d="M30 55q7 6 14 0" />
+          <path class="bubble" d="M84 8h34a10 10 0 0 1 10 10v14a10 10 0 0 1-10 10H88l-12 9 1-14a10 10 0 0 1-3-7V18A10 10 0 0 1 84 8z" />
+          <circle class="dot" cx="90" cy="25" r="3.4" />
+          <circle class="dot" cx="101" cy="25" r="3.4" />
+          <circle class="dot" cx="112" cy="25" r="3.4" />
+        </svg>
         <h2 id="gate-title"></h2>
-        <!--
-          D-083, feedback 1. What a person can repeat to a friend, before anything
-          is asked of them. It used to open with a sentence about how many words
-          the phrase has, which answers a question nobody had yet.
-        -->
-        <div id="gate-what"></div>
-        <!--
-          Round 5 item 1: `<p id="gate-intro">` stood here and is gone. It restated
-          the second paragraph of `product.what` immediately below it — three facts,
-          same order, shorter words — because it was written before that paragraph
-          existed and nothing retired it when the better one arrived.
-        -->
-        <!--
-          Round 5 item 1. These two were `class="rows"` — the CONVERSATION LIST's
-          class, borrowed for its vertical stacking — and `.rows button` painted
-          them both the same quiet grey, overriding the accent `#go-setup` was
-          meant to have. `.choices` is layout only; the colour is on the buttons.
-        -->
-        <div class="choices">
-          <button id="go-setup" class="choice"></button>
-          <button id="go-enter" class="choice other"></button>
+        <p id="gate-lead" class="lead"></p>
+        <div class="bigrow">
+          <button id="go-start"></button>
+          <button id="go-paste" class="secondary"></button>
+          <button id="go-enter" class="secondary"></button>
         </div>
-        <!--
-          Round 6 (D-110): `<p class="note" id="gate-no-reset">` stood here and is
-          gone. It said "There is no account, no email address and no way to reset
-          the passphrase" — §7.2's consequence, and it earned its place on the gate
-          because it is the one thing about this product that surprises people
-          afterwards. The second paragraph above now ends "We do not have it, and we
-          cannot help you if you lose it", which is the same fact where the same
-          reader meets it, in words they feel rather than parse. ⚠️ A fact absorbed
-          into a better sentence has not been dropped; a fact absorbed into nothing
-          has, and the checks were pointed at the surviving paragraph rather than
-          deleted with the string (D-107).
-        -->
-        <!--
-          §7.6's Ghost mode, in §7.6's own register — the one §7.4 cites for the
-          longer-phrase link: present it, do not explain it, do not default to it.
-          ⚠️ D-016b is why it is a plain link below the two real choices rather than
-          a third equal button: Ghost is the paranoid user's deliberate act, and for
-          a first-timer it is not a privacy feature at all — it is the state in
-          which they lose everything.
-        -->
-        <!--
-          Feedback 6 and 3. The mode had no NAME — the gate said "talk without
-          setting up a phrase", the screen behind it was headed "one conversation,
-          in this tab", and a person who used it had no word for what they used.
-          It is called Ghost mode, which is the one piece of branding a user can
-          derive for themselves from the product's own name.
-
-          ⚠️ The note under it is not decoration. Feedback 3 is that arriving with
-          somebody's link showed two choices and no third — because the third
-          described a way to START a conversation, not a way to open one.
-        -->
-        <p class="note mt mb0 sep">
+        <p class="note" id="gate-promise"></p>
+        <div class="footlinks">
+          <button id="go-how" class="linkish"></button>
           <button id="go-ghost" class="linkish"></button>
-        </p>
-        <p class="note m0" id="go-ghost-what"></p>
-        <!--
-          Feedback 7 and 11: a place to paste a link, which is also the only route
-          that keeps the secret out of the browser's address history.
-        -->
-        <p class="note mt">
-          <button id="go-paste" class="linkish"></button>
-        </p>
-        <!--
-          ⭐⭐ §7.3.1a REQUIRES THE PANIC ACTION TO BE REACHABLE FROM A DEVICE THE
-          USER HAS NEVER USED BEFORE, WITH THE PHRASE ALONE — which is why it is
-          HERE, on the gate, and not only inside an open session. "The scenario the
-          action exists for is a device that is gone", so an app that offers the
-          wipe only from an already-set-up device offers it exactly where it cannot
-          be used. A plain secondary link, not a red button: somebody reaching for
-          this is not in a state to be shouted at.
-        -->
-        <p class="note mt">
-          <button id="go-panic" class="linkish"></button>
-        </p>
+          <button id="go-panic" class="linkish quiet"></button>
+        </div>
+      </section>
+
+      <!--
+        D-203. ⚠️ §7.2 REQUIRES "SET UP" AND "TYPE THE ONE I HAVE" TO BE TWO DIFFERENT
+        INTENTIONS. A mistyped KEY yields a different `K_master`, a different roster and a
+        404, the SAME response as genuine first use; a client that resolved that by creating
+        would leave the person with an empty app and no way to tell which happened.
+
+        ⚠️ GHOST MODE IS A CARD HERE AND D-016b HAD IT AS A PLAIN LINK. What D-016b guards
+        against is a beginner losing everything without having been told, so the card says
+        the loss itself, and the KEY stands first.
+      -->
+      <section id="keep" aria-labelledby="keep-title" class="panel tall hidden">
+        <h2 id="keep-title"></h2>
+        <div class="choices">
+          <button id="go-setup" class="choice card">
+            <span class="cardhead" id="keep-key"></span>
+            <span id="keep-key-what"></span>
+          </button>
+          <button id="keep-tab-go" class="choice other card">
+            <span class="cardhead" id="keep-tab"></span>
+            <span id="keep-tab-what"></span>
+          </button>
+        </div>
+        <p class="m0"><button id="keep-have" class="linkish"></button></p>
+        <div class="footrow">
+          <button id="keep-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        D-203. Everything the front page used to say before anybody could press anything
+        (D-083's four paragraphs), and what the server can see. The sentences are the ruled
+        ones, moved and not rewritten.
+      -->
+      <section id="how" aria-labelledby="how-title" class="panel hidden">
+        <h2 id="how-title"></h2>
+        <div id="how-what"></div>
+        <div class="note sep" id="how-server-read"></div>
+        <p class="note" id="how-server-gone"></p>
+        <div class="note" id="how-server-meta"></div>
+        <p class="note sep"><strong id="how-ghost-title"></strong></p>
+        <p class="note" id="how-ghost"></p>
+        <div class="row mt">
+          <button id="how-back" class="secondary"></button>
+        </div>
       </section>
 
       <section id="setup" aria-labelledby="setup-title" class="panel hidden">
@@ -416,6 +414,7 @@
         <h2 id="write-title"></h2>
         <p id="write-down" class="lead"></p>
         <div class="phrase" id="chosen-phrase"></div>
+        <p class="note mt" id="write-nobody"></p>
         <div class="row mt-s">
           <button id="written"></button>
           <button id="write-back" class="secondary"></button>
@@ -1042,7 +1041,7 @@
         </div>
       </section>
 
-      <section id="progress" aria-labelledby="progress-title" class="panel hidden">
+      <section id="progress" aria-labelledby="progress-title" class="panel tall hidden">
         <h2 id="progress-title"></h2>
         <ul class="steps" id="steps"></ul>
         <!--
@@ -1063,29 +1062,21 @@
         -->
         <p id="step-say" class="offscreen" role="status"></p>
         <div id="linkbox" class="hidden">
-          <p class="note mt-s mb0" id="link-once"></p>
           <div class="link" id="link"></div>
-          <div class="row">
-            <!-- Round 5 item 4. On this screen there is exactly one thing to do
-                 next and it is this; `cancel` beside it stays grey. -->
-            <button id="copy" class="secondary edged"></button>
-            <button id="cancel" class="secondary"></button>
+          <!-- Round 5 item 4, and D-203: on this screen there is exactly one thing to do
+               next, which is to send the link. `#share` opens the phone's own Share sheet
+               and is there only where the browser has one; elsewhere `#copy` takes the
+               accent, so one button carries it either way. -->
+          <div class="bigrow">
+            <button id="share"></button>
+            <div class="pair">
+              <button id="copy" class="secondary"></button>
+              <button id="to-qr" class="secondary"></button>
+            </div>
           </div>
-          <p class="note mt-s" id="link-fragment"></p>
-          <!-- Feedback 12 asked what happens if you close the page while a link
-               you made is out there. The answer was "no, nothing", and the warning
-               was the fix. ⚠️ THAT ANSWER IS NOW "YES" IN KEPT MODE (§3.4.1b,
-               D-134): the record survives the tab and the next unlock offers to
-               carry on. The claim that it "cannot be stored durably" was wrong
-               about §3.3 — that section requires the key discarded when pairing
-               COMPLETES, which a durable record deleted at the same moment
-               satisfies exactly. The text here is now chosen per mode in
-               `runInitiate`; Ghost still gets the original warning, because Ghost
-               still cannot resume. -->
-          <p class="note mt-s" id="link-keep"></p>
           <!--
-            §2.1.2's QR symbol (D-114), and it sits ABOVE the switch to a spoken code on
-            purpose: this one is free, because the symbol draws the link that already
+            §2.1.2's QR symbol (D-114), and it opens right under its own button, above the
+            switch to a spoken code on purpose: this one is free, because the symbol draws the link that already
             exists and nothing restarts — where the control below throws the pairing away
             and mints a new secret. The destructive option goes last.
 
@@ -1098,11 +1089,28 @@
             screen as text one element above, and the alternative — an `aria-label`
             describing it — would be an attribute holding the secret.
           -->
-          <p class="note mt-s mb0"><button id="to-qr" class="linkish"></button></p>
           <div id="qrbox" class="hidden">
             <canvas id="qr" class="qr" aria-hidden="true"></canvas>
             <p class="note mt-s mb0" id="qr-what"></p>
             <p class="note mt-s mb0" id="qr-room"></p>
+          </div>
+          <!-- Feedback 12 asked what happens if you close the page while a link
+               you made is out there. The answer was "no, nothing", and the warning
+               was the fix. ⚠️ THAT ANSWER IS NOW "YES" IN KEPT MODE (§3.4.1b,
+               D-134): the record survives the tab and the next unlock offers to
+               carry on. The claim that it "cannot be stored durably" was wrong
+               about §3.3 — that section requires the key discarded when pairing
+               COMPLETES, which a durable record deleted at the same moment
+               satisfies exactly. `#link-keep` is Ghost's alone since D-203, because only
+               Ghost loses the pairing with the tab; Kept says "carry on" when it happens. -->
+          <p class="note mt-s" id="link-once"></p>
+          <p class="note" id="link-keep"></p>
+          <!-- D-203. ⚠️ §3 NEEDS THE PAGE THAT MADE THE LINK, and on a phone the person has
+               just left it for the application the link is sent with. `whenVisible` pauses
+               a hidden page (§3.4.1b rule 11), so coming back IS the next step. -->
+          <div class="waitbox">
+            <p class="waithead" id="wait-title"></p>
+            <p id="wait-body"></p>
           </div>
           <!--
             §2.2, reached from BENEATH the link rather than instead of it (D-117).
@@ -1112,7 +1120,17 @@
             page. ⚠️ It restarts the pairing: one pairing has one secret, and §2.1's
             128 bits and §2.2's 80 are not two renderings of one thing.
           -->
-          <p class="note mt-s"><button id="to-code" class="linkish"></button></p>
+          <div class="footlinks">
+            <button id="to-code" class="linkish"></button>
+            <button id="cancel" class="linkish"></button>
+          </div>
+        </div>
+
+        <!-- D-203. The friend's side of the same wait. `runJoin` shows it a few seconds
+             after the claim, so an inviter whose page is open never makes it flash. -->
+        <div id="friend-away" class="waitbox hidden" role="status">
+          <p class="waithead" id="away-title"></p>
+          <p id="away-body"></p>
         </div>
 
         <!--

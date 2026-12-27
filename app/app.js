@@ -218,7 +218,7 @@ function prose(hostId, sentences) {
 }
 
 const SCREENS = [
-  "gate", "setup", "write", "confirm", "pasted", "enter", "working",
+  "gate", "keep", "how", "setup", "write", "confirm", "pasted", "enter", "working",
   "home", "progress", "verify", "chat", "failure", "panic",
   "ghost", "duplicate", "covered", "paste",
   "dormant", // ARCHITECTURE §4.2.2 — this identity is already open in another tab
@@ -367,7 +367,9 @@ const barMode = (id) => {
   // ⚠️ See the comment on `#diagfoot` in `index.html`: it is the last child of the
   // scroller, so on the conversation — the one screen that is a full-height pane —
   // it wedges sixty-one pixels between the composer and the floor of the window.
-  show("diagfoot", !chat);
+  // D-203: nor on the screens a newcomer meets first, where the page ends with its own
+  // links. `#how`, `#enter` and `#failure` all carry it, so it is never far away.
+  show("diagfoot", !chat && !["gate", "keep", "progress"].includes(id));
   closeMenu();
 };
 
@@ -392,6 +394,9 @@ const only = (id) => {
   if (id === shownScreen) return;
   if (id !== "home") REPORT_NOTICES.forEach(clearNotice);
   shownScreen = id;
+  // D-203: the long title is for whoever is deciding whether to come in. Once inside, the
+  // tab says only the name, as it always has: a tab strip is read over a shoulder.
+  document.title = ["gate", "keep", "how"].includes(id) ? copy.product.pageTitle : copy.product.name;
   barMode(id);
   // ⚠️ D-159 — THE LANGUAGE CONTROL IS OFFERED WHERE THIS SCREEN CAN BE REDRAWN IN THE
   // OTHER LANGUAGE, AND NOWHERE ELSE. `RERENDER` says which, one entry per screen, with
@@ -480,7 +485,19 @@ function markTheme() {
   ]) {
     $(id).setAttribute("aria-checked", String(now === choice));
   }
+  // D-203. The bar's switch shows what pressing it GIVES: a sun on a dark page.
+  const dark = themes.showing() === themes.DARK;
+  $("theme-sun").classList.toggle("hidden", !dark);
+  $("theme-moon").classList.toggle("hidden", dark);
+  $("bar-theme").setAttribute("aria-label", dark ? copy.menu.toLight : copy.menu.toDark);
 }
+
+$("bar-theme").addEventListener("click", () => {
+  themes.choose(themes.showing() === themes.DARK ? themes.LIGHT : themes.DARK, { ghost: isGhost() });
+  markTheme();
+});
+// "System default" follows the phone, so the shape in the bar has to follow it too.
+globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change", () => markTheme());
 
 $("bar-menu").addEventListener("click", (e) => {
   e.stopPropagation();
@@ -525,8 +542,11 @@ for (const [id, choice] of [
 const PAINTED = () => {};
 
 const RERENDER = {
-  // `showGate()` re-decides three labels from whether a link is being carried.
+  // `showGate()` dresses the page from whether a link is being carried.
   gate: () => showGate(),
+  // Every sentence on these two is static, and neither holds anything typed.
+  keep: PAINTED,
+  how: PAINTED,
   // `#sets` — how many more sets of words may be drawn. Everything else is static.
   setup: () => renderCandidates(),
   // `#chosen-phrase` is the eight words themselves, which are not a sentence in any
@@ -920,52 +940,67 @@ $("go-setup").addEventListener("click", () => {
   only("setup");
 });
 
-$("go-enter").addEventListener("click", () => {
+const goEnter = () => {
   text("enter-note", "");
   only("enter");
   void paintQuickEntry();
   $("phrase-in").focus();
-});
+};
+$("go-enter").addEventListener("click", goEnter);
+$("keep-have").addEventListener("click", goEnter);
 
 /**
  * The gate, in whichever of its two shapes this visit is (feedback 3).
  *
- * ⚠️⚠️ THE THREE CONTROLS ARE THE SAME THREE AND ALL THREE ALWAYS WORKED. A person
- * arriving with somebody's link who pressed any of them ended up in the same
- * conversation: `withIdentity` and `continueGhost` both follow `pendingJoin` the
- * moment there is somewhere to put a channel. What was missing was the SENTENCE —
- * the labels answered *"do you want an identity here"*, which is not the question
- * this person has, and the Ghost one described a way to START a conversation, so it
- * did not read as a way to open the one they were holding.
- *
- * ⭐ Hannu wrote all three out himself, which is the useful part: the third choice
- * was invisible to somebody looking straight at it.
+ * ⚠️ BOTH SHAPES LEAD TO THE SAME CHAT: `withIdentity` and `continueGhost` follow
+ * `pendingJoin` the moment there is somewhere to put a channel. What differs is the
+ * question each person has, so what differs is the sentences (`copy.start`,
+ * `copy.invited`, D-203).
  */
 function showGate() {
+  wantsChat = false;
   const arrived = Boolean(pendingJoin);
-  // ⚠️⚠️ IT MUST NAME THE THING THE PERSON WAS ACTUALLY SENT. This sentence said
-  // *"Somebody sent you an invite link"* to somebody who had just typed in a spoken
-  // code — found by driving two browsers through the whole flow, and invisible to
-  // every other check because the string itself is correct. D-018's rule cuts both
-  // ways: naming one thing consistently only helps if it is the right thing.
-  text("gate-arrived", pendingJoin && codes.looksLikeCode(pendingJoin) ? copy.pairing.arrivedCode : copy.pairing.arrived);
-  show("gate-arrived", arrived);
-  text("go-setup", arrived ? copy.nav.arrived.setUp : copy.nav.setUp);
-  text("go-enter", arrived ? copy.nav.arrived.haveOne : copy.nav.haveOne);
-  text("go-ghost", arrived ? copy.nav.arrived.ghost : copy.ghost.offer);
+  const words = arrived ? copy.invited : copy.start;
+  text("gate-title", words.title);
+  text("gate-lead", words.lead);
+  text("go-start", words.go);
+  text("go-enter", words.withKey);
+  text("go-how", arrived ? copy.invited.what : copy.product.title);
+  text("go-ghost", arrived ? copy.invited.ghost : copy.ghost.title);
+  // ⚠️ A person holding an invitation has one thing to do here. Pasting another one, or
+  // deleting everything, is on the front page a tap on the address away.
+  show("go-paste", !arrived);
+  show("go-panic", !arrived);
   /**
-   * ⭐⭐⭐⭐ D-200 — THE RELOAD LANDS HERE AND NOT ON THE KEY SCREEN, which is the half of
-   * §7.5's placement fault that had nothing to do with the cover. `showGate()` is the last
-   * line of this module, so a returning person met the *"What haamu is"* pitch and a button
-   * reading *"I already have a KEY"* before anything offered to skip the typing.
+   * §7.5.3 / D-200 — the shortcut, for a browser that already holds one.
    *
-   * ⚠️ IT IS THE SAME FUNCTION THE KEY SCREEN USES, so the two rows cannot disagree, and
-   * it reads the store rather than any flag — there is no session here to hold one.
+   * ⚠️ `void` AND NOT AWAITED, and the row is hidden by `paintQuickEntry` before it asks
+   * IndexedDB anything. This screen is the first thing the product shows, and it must not
+   * wait on a database that may be unopenable in this browser.
    */
   text("gate-quick-go", copy.quick.use);
   void paintQuickEntry();
   only("gate");
 }
+
+/**
+ * D-203. "Start a private chat" was pressed, so the next screens end in an invite link
+ * and not in an empty list with a button to press.
+ *
+ * ⚠️ SPENT WHERE IT IS USED AND CLEARED BY `showGate()`, so a person who turns back and
+ * then opens the chats with a KEY gets the list, not a link nobody asked for.
+ */
+let wantsChat = false;
+
+function showKeep() {
+  wantsChat = !pendingJoin;
+  only("keep");
+}
+
+$("go-start").addEventListener("click", () => showKeep());
+$("keep-back").addEventListener("click", () => showGate());
+$("go-how").addEventListener("click", () => only("how"));
+$("how-back").addEventListener("click", () => showGate());
 
 $("back-gate").addEventListener("click", () => showGate());
 $("regen").addEventListener("click", newCandidateSet);
@@ -1471,7 +1506,20 @@ async function continueGhost() {
     await runJoin(link);
     return;
   }
+  // D-203: this person said "Start a private chat" two screens ago, and the card said what
+  // Ghost mode costs. `#ghost` is for whoever opened Ghost mode by its own name.
+  if (wantsChat) {
+    wantsChat = false;
+    warnNoCensus();
+    pairingRun = runInitiate();
+    return;
+  }
   await showGhostStart();
+}
+
+/** A browser that cannot count its tabs says so before a Ghost chat begins, by either door. */
+function warnNoCensus() {
+  if (!session.tabs.capabilities.census) notice("nocensus", () => copy.ghost.noCensus);
 }
 
 async function showGhostStart() {
@@ -1482,7 +1530,7 @@ async function showGhostStart() {
   // Where there is no census this check cannot be made at all — §7.6 records that
   // as a residual rather than solving it, so the app says which of the two it is
   // instead of showing nothing and implying the stronger one.
-  if (!session.tabs.capabilities.census) notice("nocensus", () => copy.ghost.noCensus);
+  warnNoCensus();
   only("ghost");
 }
 
@@ -1535,6 +1583,7 @@ let dormant = false;
  */
 async function showDormant() {
   dormant = true;
+  wantsChat = false; // the chats are open in another tab, which is a different question
   // ⚠️⚠️ D-168 — A DORMANT DOCUMENT STOPS BEING A WITNESS, and this is the one funnel every
   // path into dormancy goes through. Rule 1 says it writes nothing and touches `roster_id`
   // not at all, so its copy of the roster version stops being current the moment it gets
@@ -3835,6 +3884,15 @@ async function openHome() {
 
   renderWarnings();
   await renderQuarantine();
+  if (wantsChat) {
+    wantsChat = false;
+    // ⚠️ NOT OVER AN INVITE LINK THAT IS STILL OUT. `offerToResume` has just offered to
+    // carry on with it, and starting another one here would throw it away unasked.
+    if (!(await flow.loadInFlight(pairingStore(), { api }))) {
+      pairingRun = runInitiate();
+      return;
+    }
+  }
   only("home");
 }
 
@@ -5002,6 +5060,12 @@ $("sas-wrong").addEventListener("click", async () => {
 function failWith(err) {
   noteProblem(err);
 
+  // ⚠️ PRESSING CANCEL IS NOT AN INTERRUPTION. The cancel handlers delete the record and
+  // the session and then leave this screen themselves. Without this line the abort fell into
+  // `paused` below, whose offer read the record before it was gone, and the list then said
+  // "The invite link is still good" about a link that the person had just cancelled.
+  if (err?.reason === "cancelled") return;
+
   // ⭐⭐⭐ FEEDBACK 17: IF THE INVITE LINK IS ON SCREEN AND THE PAIRING IS ONLY
   // INTERRUPTED, DO NOT TAKE THE PERSON OFF IT. Hannu lost his invite link to a
   // fourteen-second network drop — the pairing survived, rule 10 kept everything
@@ -5167,6 +5231,41 @@ let controller = null;
  */
 let pairingRun = null;
 
+/**
+ * D-203. Which of the two ways to send is the one with the accent.
+ *
+ * ⚠️ `navigator.share` IS ASKED FOR AND NEVER ASSUMED: desktop Firefox and Chrome on Linux
+ * have none, and a button that does nothing is worse than no button.
+ */
+const canShare = typeof navigator.share === "function";
+function paintSendRow() {
+  show("share", canShare);
+  text("share", copy.pairing.share);
+  text("copy", canShare ? copy.pairing.copy : copy.pairing.copyLink);
+  $("copy").classList.toggle("secondary", canShare);
+}
+
+/**
+ * The friend waits for a page that may be closed, and the screen says so.
+ *
+ * ⚠️ AFTER A FEW SECONDS AND NOT AT ONCE. With the inviter's page open the answer comes
+ * back within one, and an instruction that flashes past is worse than none.
+ */
+const FRIEND_AWAY_MS = 5000;
+let awayTimer = null;
+function friendAwaySoon() {
+  clearTimeout(awayTimer);
+  awayTimer = setTimeout(() => {
+    text("away-title", copy.pairing.friendAway.title);
+    text("away-body", copy.pairing.friendAway.body);
+    show("friend-away");
+  }, FRIEND_AWAY_MS);
+}
+function friendIsHere() {
+  clearTimeout(awayTimer);
+  show("friend-away", false);
+}
+
 async function runInitiate({ as = "link" } = {}) {
   const spoken = as === "code";
   only("progress");
@@ -5184,11 +5283,15 @@ async function runInitiate({ as = "link" } = {}) {
   // cannot resume (§3.4.1b rule 2), so it keeps the old "keep this tab open" warning
   // while Kept now says the opposite. A string chosen once at load could only have
   // been right for one of them.
-  text("link-keep", isGhost() ? copy.pairing.keepOpen.ghost : copy.pairing.keepOpen.kept);
+  text("progress-title", spoken ? copy.pairing.title : copy.pairing.sendTitle);
+  show("steps");
+  show("friend-away", false);
+  text("link-keep", isGhost() ? copy.pairing.keepOpen.ghost : "");
+  show("link-keep", isGhost());
   text("code-keep", isGhost() ? copy.pairing.code.keep.ghost : copy.pairing.code.keep.kept);
   text("link-once", copy.pairing.linkIsOnce);
-  text("copy", copy.pairing.copy);
-  text("cancel", copy.pairing.cancel);
+  paintSendRow();
+  text("cancel", copy.pairing.cancelLink);
   // ⚠️ THE FIRST STEP SAID *"Doing the work the server asks for"* — a true
   // description of §9.1's proof-of-work and nothing a person can use (feedback
   // 11). A progress step says what the wait is FOR, not what the machine is doing.
@@ -5218,6 +5321,10 @@ async function runInitiate({ as = "link" } = {}) {
         if (e.type === "link") {
           measurements.link = { ms: Math.round(performance.now() - startedAt), what: "making it" };
           text("link", e.link);
+          text("wait-title", copy.pairing.waiting);
+          text("wait-body", copy.pairing.comeBack);
+          // The box below the link says the one step that is left, so the list steps aside.
+          show("steps", false);
           show("linkbox");
           markStep(copy.pairing.waiting);
         }
@@ -5230,7 +5337,11 @@ async function runInitiate({ as = "link" } = {}) {
           show("codebox");
           markStep(copy.pairing.waiting);
         }
-        if (e.type === "claimed") markStep(copy.pairing.step.finishing);
+        if (e.type === "claimed") {
+          markStep(copy.pairing.step.finishing);
+          text("wait-title", copy.pairing.step.finishing);
+          text("wait-body", "");
+        }
         if (e.type === "not_durable") warnNotDurable();
       },
     });
@@ -5278,6 +5389,11 @@ async function runJoin(fragment) {
   // Same reason as `runInitiate` — and this is the route the probe came in on, since
   // opening your own link is now a resumption rather than a join.
   clearNotice("resume");
+  text("progress-title", copy.invited.title);
+  show("steps");
+  show("linkbox", false);
+  show("codebox", false);
+  friendIsHere();
   const { checking, claiming, waitingOther, done } = copy.pairing.step;
   setSteps([checking, claiming, waitingOther, done], checking);
   busyPairing = true;
@@ -5297,8 +5413,12 @@ async function runJoin(fragment) {
           // 21 ms in answer to a question about a four-second wait.
           measurements.link = { ms: Math.round(performance.now() - startedAt), what: "opening it" };
           markStep(waitingOther);
+          friendAwaySoon();
         }
-        if (e.type === "revealed") markStep(done);
+        if (e.type === "revealed") {
+          friendIsHere();
+          markStep(done);
+        }
         if (e.type === "not_durable") warnNotDurable();
       },
     });
@@ -5325,6 +5445,7 @@ async function runJoin(fragment) {
     }
     failWith(err);
   } finally {
+    friendIsHere();
     busyPairing = false;
   }
 }
@@ -5368,6 +5489,8 @@ $("menu-create").addEventListener("click", () => {
   // from being a live one and this project has already learned that a rule stated at a
   // single call site is not a rule.
   if (GATED.has(shownScreen)) return;
+  // D-203: with nobody signed in there is nowhere to keep a chat yet, so ask that first.
+  if (!session) return showKeep();
   pairingRun = runInitiate();
 });
 
@@ -5593,6 +5716,22 @@ $("paste-go").addEventListener("click", async () => {
   await followLink(typed);
 });
 
+/**
+ * ⚠️ THE SHEET IS THE PHONE'S AND SO IS THE LIST OF APPLICATIONS IN IT. This page learns
+ * nothing about which one was chosen, and it hands over what Copy would: the same link.
+ */
+$("share").addEventListener("click", async () => {
+  const url = $("link").textContent;
+  if (!url) return;
+  try {
+    await navigator.share({ text: copy.pairing.shareText, url });
+  } catch (err) {
+    // Closing the sheet is an answer. Anything else leaves the person without a sent
+    // link, so the other way is taken for them and says "Copied" on its own button.
+    if (err?.name !== "AbortError") $("copy").click();
+  }
+});
+
 $("copy").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText($("link").textContent);
@@ -5684,6 +5823,7 @@ $("to-qr").addEventListener("click", () => {
  * that it stops working rather than saying nothing.
  */
 $("to-code").addEventListener("click", async () => {
+  if (!confirm(copy.pairing.toCodeConfirm)) return;
   const switching = new Error("switching");
   switching.reason = "switching";
   controller?.abort(switching);
@@ -5816,6 +5956,11 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
  */
 async function runResume() {
   only("progress");
+  text("progress-title", copy.pairing.title);
+  show("steps");
+  show("linkbox", false);
+  show("codebox", false);
+  friendIsHere();
   const { waitingOther, done } = copy.pairing.step;
   setSteps([copy.pairing.waiting, waitingOther, done], copy.pairing.waiting);
   controller = new AbortController();
@@ -5876,7 +6021,7 @@ $("end-clear").addEventListener("click", async () => {
 // the gate and an unhandled rejection in the console. `flow/ending.js` treats a
 // refusing `sessionStorage` as survivable because by then there is nothing left to
 // lose; here there is everything, so it is a refusal rather than a shrug.
-$("go-ghost").addEventListener("click", async () => {
+const goGhost = async () => {
   try {
     await enterGhost();
   } catch (err) {
@@ -5895,7 +6040,10 @@ $("go-ghost").addEventListener("click", async () => {
     // removed there for feedback 13 and this call site was never part of that sweep.
     text("failcode", detailOf(err));
   }
-});
+};
+
+$("go-ghost").addEventListener("click", goGhost);
+$("keep-tab-go").addEventListener("click", goGhost);
 
 // ⚠️ "BACK" HAS TO UNDO `openGhost`, not merely navigate away from it. Reaching
 // this screen minted a session id and a pickle key into `sessionStorage`, and a tab
@@ -6522,11 +6670,23 @@ function paintCopy() {
   // lose it"* — the same warning, in words a person feels rather than parses. Hannu
   // found the duplication himself while rewriting the page around it, which is D-107's
   // class caught by a reader for the second round running.
-  prose("gate-what", copy.product.what);
-  text("go-setup", copy.nav.setUp);
-  text("go-enter", copy.nav.haveOne);
-  text("go-ghost", copy.ghost.offer);
-  text("go-ghost-what", copy.ghost.offerWhat);
+  text("gate-title", copy.start.title);
+  text("gate-promise", copy.start.promise);
+  text("keep-title", copy.keep.title);
+  text("keep-key", copy.keep.key);
+  text("keep-key-what", copy.keep.keyWhat);
+  text("keep-tab", copy.keep.tab);
+  text("keep-tab-what", copy.keep.tabWhat);
+  text("keep-have", copy.keep.have);
+  text("keep-back", copy.nav.toStart);
+  text("how-title", copy.product.title);
+  prose("how-what", copy.product.what);
+  prose("how-server-read", copy.server.cannotRead);
+  text("how-server-gone", copy.server.whenItGoes);
+  prose("how-server-meta", copy.server.metadata);
+  text("how-ghost-title", copy.ghost.title);
+  text("how-ghost", copy.ghost.offerWhat);
+  text("how-back", copy.nav.toStart);
   text("go-panic", copy.panic.fromGate);
   text("go-panic-home", copy.panic.fromGate);
 
@@ -6561,6 +6721,7 @@ function paintCopy() {
   text("cap-gone", copy.phrase.capGone);
   text("cap-gone-go", copy.phrase.capGoneControl);
   text("write-down", copy.phrase.writeItDown);
+  text("write-nobody", copy.phrase.nobodyHasIt);
   text("written", copy.phrase.written);
   text("write-back", copy.phrase.showChoicesAgain);
   // ⚠️ `confirm-hidden` IS GONE AND ITS PARAGRAPH MOVED TO `terms.retype` (D-110).
@@ -6610,7 +6771,6 @@ function paintCopy() {
   // `aria-labelledby` pointing at its own heading, which turns it into a named
   // region — so `only()`'s focus move (D-186) finally announces WHICH screen has
   // arrived instead of landing on an unnamed container. One string, seen and heard.
-  text("gate-title", copy.product.title);
   text("setup-title", copy.phrase.chooseTitle);
   text("write-title", copy.phrase.writeTitle);
   text("confirm-title", copy.phrase.confirmTitle);
@@ -6677,8 +6837,8 @@ function paintCopy() {
   text("dup-title", copy.ghost.duplicatedTitle);
 
   // §3 — pairing, and §3.6.2's three answers.
-  text("cancel", copy.pairing.cancel);
-  text("link-fragment", copy.pairing.fragmentNote);
+  text("cancel", copy.pairing.cancelLink);
+  paintSendRow();
   text("sas-ok", copy.pairing.answer.verified);
   text("sas-later", copy.pairing.answer.later);
   text("sas-wrong", copy.pairing.answer.wrong);

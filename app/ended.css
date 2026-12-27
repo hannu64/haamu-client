@@ -20,21 +20,20 @@
  */
 
 :root {
-  color-scheme: light dark;
-  --bg: #fbfbf9;
-  --fg: #1a1a19;
-  --muted: #6b6b66;
-  --line: #dedcd5;
-  --panel: #ffffff;
+  color-scheme: dark;
+  --bg: #0b141a;
+  --fg: #e9edef;
+  --muted: #9aa8b1;
+  --line: #2f3b43;
+  --panel: #111b21;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16171a;
-    --fg: #ecece8;
-    --muted: #9a9a94;
-    --line: #2e3035;
-    --panel: #1d1f23;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f0f2f5;
+  --fg: #111b21;
+  --muted: #566670;
+  --line: #d1d7db;
+  --panel: #ffffff;
 }
 body {
   margin: 0;

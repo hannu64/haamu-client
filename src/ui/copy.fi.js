@@ -131,7 +131,6 @@ export const FI = {
   // ── ghost
   "ghost.title": "Haamu-tila",
   "ghost.duplicatedTitle": "Tämä välilehti on kopio",
-  "ghost.offer": "Haamu-tila — ei AVAINTA, ja jos tämä välilehti menee, keskustelu menee yleensä sen mukana",
   "ghost.offerWhat": "Haamu-keskustelua ei koskaan lisätä yhteystietoihisi, eikä se koskaan päädy muille laitteillesi. Välilehden sulkeminen hävittää sen lähes aina — mutta sitä ei pyyhitä pois, joten lopeta se tarkoituksella.",
   "ghost.what": "Tämä keskustelu pysyy tässä selaimen välilehdessä. Sitä ei koskaan lisätä keskustelulistaan, joten palvelimella ei ole siitä merkintää muiden keskustelujesi rinnalla, eikä sitä voi avata toisella laitteella. Sen minkä palvelin näkee mistä tahansa keskustelusta, se näkee myös tästä.",
   "ghost.cost": "Jos tämä välilehti sulkeutuu, varaudu siihen, että keskustelu on poissa: AVAINTA ei ole eikä kopiota ole millään muulla laitteella. Selain, joka avaa välilehtesi uudelleen, voi joskus tuoda sen takaisin tälle laitteelle, joten ainoa varma tapa on lopettaa se tarkoituksella.",
@@ -159,12 +158,15 @@ export const FI = {
   // ⚠️ D-109 IN FINNISH IS **AVAIN**, and it inflects: AVAIMESI is "your KEY".
   // ⚠️ D-158: a Finnish stem is not a word — every one of these is a full form.
   // ⚠️ D-168: no verb of signing in. *kirjoita* is "write", not *kirjaudu*.
-  "product.title": "Mikä haamu on",
+  "product.title": "Miten haamu toimii",
+  "product.pageTitle": "haamu: yksityinen keskustelu yhden ystävän kanssa",
+  "product.pageDescription": "Lähetä linkki ja ala jutella. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
   "phrase.chooseTitle": "Valitse AVAIMESI",
   "phrase.writeTitle": "Kirjoita AVAIMESI muistiin",
   "phrase.confirmTitle": "Kirjoita AVAIMESI uudelleen tähän",
   "unlock.title": "Avaa keskustelusi",
   "pairing.title": "Kutsulinkkisi",
+  "pairing.sendTitle": "Lähetä tämä linkki ystävällesi",
   "verification.title": "Vertaa kuutta numeroa",
   "list.empty": "Ei vielä keskusteluja.",
   "list.start": "Aloita uusi keskustelu",
@@ -330,6 +332,8 @@ export const FI = {
   "menu.system": "Järjestelmän oletus",
   "menu.light": "Vaalea",
   "menu.dark": "Tumma",
+  "menu.toLight": "Vaaleat värit",
+  "menu.toDark": "Tummat värit",
 
   // ⚠️ `menu.english` ja `menu.finnish` EIVÄT OLE TÄSSÄ, ja se on tarkoituksellista:
   // kumpikin kieli on nimetty omalla kielellään, joten ne ovat samat molemmissa.
@@ -343,11 +347,6 @@ export const FI = {
   "menu.finnish": "Suomi",
 
   // ── nav
-  "nav.setUp": "Ota käyttöön uusi AVAIN",
-  "nav.haveOne": "Minulla on jo AVAIN",
-  "nav.arrived.setUp": "Avaa se ja luo uusi AVAIN, jonka taakse se jää",
-  "nav.arrived.haveOne": "Avaa se ja säilytä se AVAIMEN takana, joka minulla on",
-  "nav.arrived.ghost": "Avaa se Haamu-tilassa — mitään ei säilytetä",
   "nav.open": "Avaa",
   "nav.cancel": "Peruuta",
   "nav.toStart": "Takaisin alkuun",
@@ -362,7 +361,7 @@ export const FI = {
   "nav.checkedChanged": "Keskustelulistasi on päivitetty.",
 
   // ── openLink
-  "openLink.control": "Avaa kutsulinkki tai koodi, jonka joku lähetti sinulle",
+  "openLink.control": "Minulla on kutsulinkki tai koodi",
   "openLink.title": "Avaa kutsulinkki tai koodi",
   "openLink.what": "Liitä koko kutsulinkki, myös #-merkin jälkeinen osa. Se avautuu täsmälleen samoin kuin klikkaamalla. Tähän liittäminen pitää sen poissa tämän selaimen osoitehistoriasta.",
   "openLink.orCode": "Tai kirjoita 16 merkin koodi, jonka ystäväsi luki sinulle. Viivoilla, väleillä tai isoilla kirjaimilla ei ole väliä.",
@@ -374,8 +373,12 @@ export const FI = {
   "openLink.noSecret": "Tuosta kutsulinkistä puuttuu #-merkin jälkeinen osa, joka on sen salaisuus. Jokin matkan varrella katkaisi sen — pyydä uusi.",
 
   // ── pairing
-  "pairing.linkIsOnce": "Tämä kutsulinkki toimii kerran, yhdelle henkilölle — sille, joka avaa sen ensimmäisenä. Se on voimassa 24 h. Lähetä se niin kuin tavallisestikin puhut sen henkilön kanssa.",
-  "pairing.keepOpen.kept": "Kutsulinkki toimii 24 h. Jos muutat mielesi tai se meni jonnekin minne et tarkoittanut, peruuta se. Jos suljet tämän selaimen ennen kuin ystäväsi avaa sen, kutsulinkki toimii yhä loppuajan — seuraavan kerran kun kirjoitat AVAIMESI, voit jatkaa sen kanssa tai peruuttaa sen silloin.",
+  "pairing.linkIsOnce": "Linkki toimii kerran, yhdelle henkilölle, ja on voimassa 24 h.",
+  "pairing.comeBack": "Palaa tälle sivulle, kun olet lähettänyt linkin. Keskustelu avautuu tähän.",
+  "pairing.shareText": "Jutellaan täällä yksityisesti. Ei tiliä, ei mitään asennettavaa.",
+  "pairing.share": "Jaa linkki",
+  "pairing.friendAway.title": "Ystäväsi ei ole vielä täällä.",
+  "pairing.friendAway.body": "Kerro ystävällesi, että olet liittynyt. Keskustelu avautuu tähän, kun ystäväsi palaa haamuun.",
   "pairing.keepOpen.ghost": "Pidä tämä välilehti auki, kunnes ystäväsi on avannut sen. Haamu-tilassa tämä välilehti pitää hallussaan sinun puoltasi pariliitoksesta — jos suljet sen, kutsulinkkiä ei voi viedä loppuun ja tarvitsette kumpikin uuden.",
   "pairing.notDurable": "Tämä selain ei antanut tämän sivun tallentaa sinun puoltasi pariliitoksesta. Pidä tämä välilehti auki, kunnes pariliitos on valmis — jos se sulkeutuu, teidän molempien on aloitettava alusta.",
   "pairing.waiting": "Odotetaan, että ystäväsi avaa sen…",
@@ -394,18 +397,18 @@ export const FI = {
   "pairing.resume.interruptedMade": "Tekemäsi kutsulinkki on yhä hyvä, ja tällä selaimella on yhä se mitä loppuun viemiseen tarvitaan. Voit jatkaa siitä mihin jäätiin.",
   "pairing.resume.interruptedOpened": "Avaamasi kutsulinkki on yhä hyvä, ja tällä selaimella on yhä se mitä loppuun viemiseen tarvitaan. Voit jatkaa siitä mihin jäätiin.",
   "pairing.resume.go": "Jatka",
-  "pairing.arrived": "Joku lähetti sinulle kutsulinkin keskusteluun. Valitse miten avaat sen — kumpikin tapa toimii.",
-  "pairing.arrivedCode": "Joku lähetti sinulle koodin keskusteluun. Valitse miten avaat sen — kumpikin tapa toimii.",
   "pairing.sas": "Lue nämä kuusi numeroa ystävällesi.",
   "pairing.sasWhat": "Tämän keskustelun toisessa päässä olevalla henkilöllä on nämä samat [kuusi numeroa](six-digits). Varmista AIVAN VARMASTI, että se henkilö on ystäväsi eikä joku, joka varasti kutsun matkalta!",
-  "pairing.copy": "Kopioi kutsulinkki",
+  "pairing.copy": "Kopioi",
+  "pairing.copyLink": "Kopioi kutsulinkki",
   "pairing.copied": "Kopioitu",
   "pairing.copyManually": "Valitse se ja kopioi",
-  "pairing.toQr": "Ystäväni on tässä vieressäni",
-  "pairing.qr.hide": "Piilota ruutukoodi",
+  "pairing.toQr": "QR-koodi",
+  "pairing.qr.hide": "Piilota QR-koodi",
   "pairing.qr.what": "Suuntaa ystäväsi kamera tähän. Tämä on sama kutsulinkki, joten se avautuu hänen puhelimessaan, ja se toimii yhä vain kerran.",
   "pairing.qr.room": "Se on ruudullasi, joten näytä ruutu ystävällesi ja piilota se heti kun hänen puhelimensa on avannut sen. Kutsulinkki toimii kerran: jos joku muu avaa sen ensin, ystäväsi ei enää pysty.",
-  "pairing.toCode": "Ystäväni ei pysty avaamaan kutsulinkkiä, näytä koodi jonka voin lukea tai lähettää.",
+  "pairing.toCode": "Ystäväni ei pysty avaamaan linkkiä",
+  "pairing.toCodeConfirm": "haamu tekee 16 merkin koodin, jonka voit lukea ääneen tai lähettää tekstiviestillä.\n\nKutsulinkki lakkaa toimimasta. Haluatko tehdä koodin?",
   "pairing.code.isOnce": "Tämä koodi toimii kerran, yhdelle henkilölle — sille, joka syöttää sen ensimmäisenä. Se on voimassa 24 h. Lue se ystävällesi ääneen tai lähetä tekstiviestillä.",
   "pairing.code.spelling": "Koodin alla on jokaiselle merkille sana. Sano sanat kirjainten sijaan — B ja P kuulostavat puhelimessa samalta, sanat eivät.",
   "pairing.code.keep.kept": "Koodi toimii 24 h. Jos muutat mielesi tai luit sen väärälle henkilölle, peruuta se. Jos suljet tämän selaimen ennen kuin ystäväsi kirjoittaa sen, koodi toimii yhä loppuajan — seuraavan kerran kun kirjoitat AVAIMESI, voit jatkaa sen kanssa tai peruuttaa sen silloin.",
@@ -413,8 +416,8 @@ export const FI = {
   "pairing.code.copy": "Kopioi koodi",
   "pairing.code.replacedLink": "Kutsulinkki on peruutettu. Tämä koodi avaa keskustelun nyt.",
   "pairing.code.step": "Valmistellaan koodia…",
-  "pairing.fragmentNote": "Salaisuus on #-merkin jälkeinen osa. Selaimet eivät koskaan lähetä sitä osaa palvelimelle.",
   "pairing.cancel": "Peruuta",
+  "pairing.cancelLink": "Peruuta tämä linkki",
   "pairing.answer.verified": "Aivan varmasti — se on ystäväni.",
   "pairing.answer.later": "En vielä — kysyn ystävältäni myöhemmin",
   "pairing.answer.wrong": "Tämä ei ole se henkilö, jonka halusin tavoittaa",
@@ -461,10 +464,11 @@ export const FI = {
   "panic.survives": "AVAIMESI toimii tämän jälkeenkin ja avaa tyhjän listan. Tämä poistaa keskustelut, ei AVAINTASI.",
   "panic.done": "Keskustelusi on poistettu listalta. Tämä laite on tyhjennetty.",
   "panic.toldNone": "Keskustelut poistettiin. Lopetusilmoitusta ei saatu lähetettyä, ja heidän kopionsa ovat yhä auki heidän laitteillaan.",
-  "panic.fromGate": "Minun täytyy poistaa jokainen keskustelu",
+  "panic.fromGate": "Poista kaikki keskusteluni",
 
   // ── phrase
   "phrase.writeItDown": "Kirjoita se ylös ja säilytä turvallisessa paikassa. Salasanojen hallintaohjelma on paras paikka.",
+  "phrase.nobodyHasIt": "Meillä ei ole AVAINTASI, emmekä voi auttaa sinua, jos hukkaat sen.",
   "phrase.choose": "Valitse se, joka sinun on helpoin kirjoittaa ylös.",
   "phrase.use": "Käytä tätä",
   "phrase.more": "Näytä 6 lisää",
@@ -487,6 +491,25 @@ export const FI = {
   // ── primitives
   "primitives.missing": "Tämä selain ei osaa yhtä niistä salauksen lajeista, joiden varaan tämä sovellus on rakennettu, eikä sen korvaajaa saatu ladattua.",
   "primitives.what": "Selaimen päivittäminen tai sivun avaaminen toisessa selaimessa yleensä riittää. Mitään ei ole lähetetty, eikä mitään tällä laitteella jo olevaa ole muutettu.",
+
+  // ── start, invited, keep (D-203)
+  "start.title": "Lähetä linkki. Ala jutella.",
+  "start.lead": "Yksityinen keskustelu yhden ystävän kanssa. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
+  "start.go": "Aloita yksityinen keskustelu",
+  "start.withKey": "Avaa AVAIMELLANI",
+  "start.promise": "Vain sinä ja ystäväsi voitte lukea viestit. Viestit poistuvat itsestään 24 h kuluttua.",
+  "invited.title": "Sinut on kutsuttu yksityiseen keskusteluun",
+  "invited.lead": "Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
+  "invited.go": "Liity keskusteluun",
+  "invited.withKey": "Liity AVAIMELLANI",
+  "invited.what": "Mikä haamu on?",
+  "invited.ghost": "Liity Haamu-tilassa",
+  "keep.title": "Miten haluat säilyttää tämän keskustelun?",
+  "keep.key": "AVAIMELLA",
+  "keep.keyWhat": "Kirjoitat ylös 8 sanaa. Ne tuovat keskustelusi takaisin millä tahansa laitteella. Vanhat viestit eivät palaa.",
+  "keep.tab": "Vain tässä välilehdessä (Haamu-tila)",
+  "keep.tabWhat": "Mitään ei tarvitse kirjoittaa ylös. Jos suljet tämän välilehden, keskustelu yleensä menetetään.",
+  "keep.have": "Minulla on jo AVAIN",
 
   // ── product
   "product.name": "haamu",

@@ -476,7 +476,7 @@ section("D-158 — putting the Finnish in, and taking it out again");
     "⭐⭐⭐ and going back restores the English exactly — a string, an array member, a built sentence",
     copy.chat.send === "Send" &&
       copy.terms["invite-link"].body[1].startsWith("One person can open it") &&
-      copy.deletion.suspect(3) === "3 conversations were deleted from another device.",
+      copy.deletion.suspect(3) === "3 chats were deleted from another device.",
     `${copy.chat.send} · ${copy.deletion.suspect(3)}`
   );
   check("and it says so", held() === "en", held());

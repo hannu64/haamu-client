@@ -5546,6 +5546,95 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-205. ⭐⭐⭐ A request that the person stopped is not a lost network
+
+**2026-12-27, found on the live site minutes after D-203 went out.** The check that presses Cancel
+was green on the local server and red once on haamu.app: *"The connection dropped before the pairing
+finished. Nothing is lost, the invite link is still good"*, about a code that had just been deleted.
+
+**The mechanism.** The page that waits for a friend asks the server at intervals. `net/api.js`
+handed on the caller's reason when a stop came BEFORE a request left, and turned a stop that came
+while the request was ON ITS WAY into a `NetworkError`. So D-203's repair, which knows a Cancel by
+its reason, saw it only between two questions. Which of the two happened was a matter of
+milliseconds: a local server answers in one, a real one in forty and a phone's in several hundred.
+Pressed on purpose at that moment it failed three times out of three, for Cancel on the link, Cancel
+on the code, and *"My friend cannot open the link"*, whose old link also "was still good".
+
+**Decided.** One line, at the source: a request that its caller stopped throws the caller's reason,
+whenever the stop came. Our own fifteen-second deadline and a network that is really gone are still a
+`NetworkError`, and `test/inflight.mjs` holds all four cases. The fault is older than D-203; that
+version only made it rarer.
+
+➡️ **A LOCAL SERVER HAS NO "ON ITS WAY".** Anything that depends on what happens during a request has
+to be tried with a slow network, or the test only covers the time between requests.
+`probe-cancel-inflight.mjs` presses 60 ms after the request leaves, on a network with 400 ms.
+
+### D-204. An example of a KEY never shows the whole KEY
+
+**2026-12-27, Hannu:** *"If there will ever become an instruction page that shows an example of a 8
+word KEY then please in that case have only the first and eighth word visible and the others covered
+with 6 stars (\*) so nobody gets the idea to start to use that."*
+
+**Decided.** Every example that is published, on a page, in a picture or in a drawing, in any
+language, reads like this: the first word, six times `******`, the eighth word. An example that
+somebody can copy will be copied, and a KEY that stands on a public page opens a roster for
+everybody who has read the page. The stars also say, without a sentence, that a KEY is something one
+does not show.
+
+This is about examples. The screen that makes a KEY shows all eight words, because the person has to
+write them down. On the same day he approved the ten new English sentences and all 39 Finnish ones
+of D-203 as they stood.
+
+### D-203. ⭐⭐⭐⭐ The easier start, step A: one thing to press, and dark unless somebody chose light
+
+**2026-12-27, Hannu:** make haamu simpler to start with, strip nothing, and let a person find the
+rest afterwards. He ruled the look and every English sentence from drawings before any code.
+
+**What was measured first, on a phone-sized window.** The front page said 201 words before anything
+could be pressed, with Ghost mode below the fold. Before a person held an invite link there were
+3 screens and about 600 words without a KEY, 6 screens and about 690 words with one. A friend who
+opened a link met 227 words and three ways to open it. And a friend who opened it while the
+inviter's page was closed saw *"Waiting for the other person"* and nothing else, for ever.
+
+**What was decided:**
+
+- **The front page asks for nothing but the start.** "Start a private chat", with an invitation and
+  the KEY as quieter buttons, and Ghost mode, the explanation and the deletion as links under them.
+- **What haamu IS moved to a page of its own**, one tap away, with the same sentences. The one fact
+  that has to be met before it matters, *"we cannot help you if you lose it"*, is said again on the
+  screen that shows the KEY.
+- **"How do you want to keep this chat?" is its own question** (`#keep`), asked after somebody has
+  said they want one. ⚠️ Ghost mode is a card there and D-016b had it as a plain link. D-016b's
+  reason stands, that a beginner loses everything in it without having been told, so the card says the
+  loss itself and the KEY stands first.
+- **The wish survives the setup.** After the KEY and the PIN comes the link, not an empty list with
+  a button on it. Turning back to the front page forgets the wish; an invite link that is still out
+  is never thrown away for a new one.
+- **The page with the link says what to do with it**: Share where the browser has a Share sheet,
+  Copy, a QR code, and *"Come back to this page"*, because §3 needs the page that made the link and
+  §3.4.1b rule 11 pauses it while it is hidden.
+- **The friend who waits is told** that the inviter is not there yet and what to do about it, five
+  seconds after the claim, so that nobody sees it when both pages are open.
+- **The switch to a spoken code asks first.** Its label became shorter and no longer says what it
+  does; the invite link stops working, and it may already have been sent.
+- **The word is "chat"** in every English sentence, where it was "conversation". The Finnish keeps
+  *keskustelu*. The protocol and this file keep "conversation" as the name of the record.
+- **Dark is the default, and the switch is in the bar.** He asked for a dark theme that had been in
+  the ⋮ menu since D-139, which is the finding: a setting nobody can find is not a setting. ⚠️ "System
+  default" used to be stored as nothing at all, and nothing now means dark, so it is written down.
+  Somebody who had chosen it before this change is asked again by the button, once.
+
+**An old fault found on the way, fixed with it.** Pressing Cancel on an invite link deleted the
+session and the record, and then the list said *"The invite link is still good"* and offered to carry
+on. The abort had been classified as an interruption, whose offer read the record before it was gone.
+5 of 5 on the old version, 0 of 5 now (`probe-cancel.mjs`), and a friend who opens the cancelled link
+gets `not_found` in both.
+
+**What did not change:** §3's handshake, every key and every record. The PIN is still set before the
+first chat and the six digits are still compared before it opens. Those two are step B, with a browser
+that holds the KEY until the person saves it, and that changes what §4.3 and §7 promise: specification
+first, an outside review, then code.
+
 ### D-202. ⭐⭐⭐⭐ §7.4's regeneration cap outlived the setup it was counting, and refused without repainting
 
 **2026-09-15, Hannu's fourth test round on §7.5.** The cover, the PIN and §7.6's reload all

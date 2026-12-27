@@ -16,6 +16,7 @@ import * as flow from "../src/flow/pair.js";
 import * as pairing from "../src/protocol/pairing.js";
 import { b64uDecode, b64uEncode } from "../src/crypto/b64u.js";
 import { check, equal, section, done } from "./harness.mjs";
+import { createApi, NetworkError } from "../src/net/api.js";
 
 /** An api that gets no further than §9.1's challenge. The write under test precedes it. */
 const deadApi = { async powChallenge() { throw new Error("no network in this test"); } };
@@ -250,6 +251,38 @@ section("⛔⛔ D-167 — only the INITIATOR may send §3.4.1's abandonment `DEL
   const empty = mapStore(); // no record at all — only the memo could speak now
   const sent = await flow.abandon({ api, storage: empty });
   check("⛔⛔ a failed join leaves no memo for `abandon` to send from", sent === false && deleted.length === 0);
+}
+
+section("D-205 — a request that the caller stopped is not a lost network");
+
+{
+  // A server that never answers; it only notices that the request was stopped, as `fetch` does.
+  const hanging = (_url, { signal }) =>
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  const caught = (promise) => promise.then(() => null, (err) => err);
+  const cancelled = Object.assign(new Error("cancelled"), { reason: "cancelled" });
+
+  const onItsWay = new AbortController();
+  const stopped = caught(createApi({ fetchImpl: hanging }).get("/api/pair/x/status", { signal: onItsWay.signal }));
+  onItsWay.abort(cancelled);
+  check("⛔⛔ Cancel while a request is on its way arrives as Cancel", (await stopped) === cancelled);
+
+  const before = new AbortController();
+  before.abort(cancelled);
+  check(
+    "and before it left, the same",
+    (await caught(createApi({ fetchImpl: hanging }).get("/x", { signal: before.signal }))) === cancelled
+  );
+
+  const late = await caught(
+    createApi({ fetchImpl: hanging, timeoutMs: 20 }).get("/x", { signal: new AbortController().signal })
+  );
+  check("⚠️ our own deadline is still a network failure", late instanceof NetworkError && late.cause?.message === "timeout");
+
+  const lost = await caught(
+    createApi({ fetchImpl: async () => { throw new TypeError("Failed to fetch"); } }).get("/x", { signal: new AbortController().signal })
+  );
+  check("⚠️ and so is a lost network", lost instanceof NetworkError);
 }
 
 done();

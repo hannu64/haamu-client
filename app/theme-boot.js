@@ -30,18 +30,14 @@
  */
 (function () {
   var THEME_KEY = "haamu.theme";
+  // ⚠️ D-203: DARK UNLESS SOMEBODY CHOSE OTHERWISE. `null`, a value a future version wrote
+  // that this one does not know, and storage that throws outright (a browser with site data
+  // blocked) all mean "nobody has chosen here".
+  var choice = "dark";
   try {
-    var choice = localStorage.getItem(THEME_KEY);
-    // ⚠️ ANYTHING THAT IS NOT ONE OF THE TWO EXPLICIT CHOICES MEANS "follow the
-    // phone", and that includes `null`, `"system"`, and any value a future version
-    // wrote that this one does not know. Stamping an unrecognised string onto the
-    // root element would match no rule in `app.css` and leave the page unpainted.
-    if (choice === "light" || choice === "dark") {
-      document.documentElement.setAttribute("data-theme", choice);
-    }
-  } catch (e) {
-    // Storage can be unavailable outright — a browser with cookies and site data
-    // blocked throws on `getItem` rather than returning null. The theme then
-    // follows the phone, which is exactly what it did before this feature existed.
-  }
+    var stored = localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "system") choice = stored;
+  } catch (e) {}
+  // "system" is the state WITHOUT the attribute: `app.css` then asks the phone.
+  if (choice !== "system") document.documentElement.setAttribute("data-theme", choice);
 })();

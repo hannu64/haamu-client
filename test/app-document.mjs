@@ -1611,7 +1611,7 @@ section("D-187 — every screen has a name, and the steps say themselves out lou
   const css = read("../app/app.css");
 
   // ── the seven screens that had no heading ──────────────────────────────────
-  const NEEDED = ["gate", "setup", "write", "confirm", "enter", "progress", "verify"];
+  const NEEDED = ["gate", "keep", "how", "setup", "write", "confirm", "enter", "progress", "verify"];
   for (const id of NEEDED) {
     check(
       `#${id} has a heading of its own`,
@@ -1674,7 +1674,9 @@ section("D-187 — every screen has a name, and the steps say themselves out lou
 
   // ── the headings are copy, in both languages, not markup ───────────────────
   for (const [id, path] of [
-    ["gate-title", "copy.product.title"],
+    ["gate-title", "copy.start.title"],
+    ["keep-title", "copy.keep.title"],
+    ["how-title", "copy.product.title"],
     ["setup-title", "copy.phrase.chooseTitle"],
     ["write-title", "copy.phrase.writeTitle"],
     ["confirm-title", "copy.phrase.confirmTitle"],

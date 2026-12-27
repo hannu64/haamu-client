@@ -189,7 +189,15 @@ export const product = {
    * says "haamu"; a heading repeating it would be a second name for the same thing
    * and would leave the screen still unlabelled.
    */
-  title: "What haamu is",
+  // D-203. What a search engine shows, and what a chat application shows under an invite
+  // link: the page answers `/` and `/c` alike, so both must be true of either. ⚠️ They stand
+  // in `index.html` too, because neither reader runs a script; `test/copy.mjs` compares.
+  pageTitle: "haamu: a private chat with one friend",
+  pageDescription: "Send a link and start chatting. No account, no phone number, no email, nothing to install.",
+
+  // D-203: the four paragraphs moved off the front page onto a page of their own, and
+  // this is both that page's heading and the name of the link that leads to it.
+  title: "How haamu works",
 
   /**
    * §7.8's landing page names itself in the browser tab, and that is a sentence a
@@ -269,21 +277,64 @@ export const product = {
     "haamu is a **secure messenger**. There are **no accounts, no user names and no passwords**. " +
       "It never asks for your phone number or your email address.",
 
-    `Instead you get **${PHRASE_WORDS} words** that are the secret [KEY](key) to your conversations. ` +
+    `Instead you get **${PHRASE_WORDS} words** that are the secret [KEY](key) to your chats. ` +
       "The KEY is your identity, and it never leaves this device. Write it down somewhere safe, " +
-      "because it is the only way back to your conversations and contacts. We do not have it, and " +
+      "because it is the only way back to your chats and contacts. We do not have it, and " +
       "we cannot help you if you lose it.",
 
-    "To start a new conversation you send an [invite link](invite-link) that can be " +
-      `**opened only once**. Old conversations are saved behind your KEY. The messages ` +
+    "To start a new chat you send an [invite link](invite-link) that can be " +
+      `**opened only once**. Old chats are saved behind your KEY. The messages ` +
       `auto-delete after ${span(MESSAGE_TTL_S)}.`,
 
-    "Once the conversation has started, only you and your friend can read it. " +
+    "Once the chat has started, only you and your friend can read it. " +
       "The [server](server) **cannot read it**.",
   ],
 };
 
 // ------------------------------------------------- D-110 — the layer underneath
+
+// ------------------------------------------------ D-203 — the first three screens
+
+/**
+ * The front page. Hannu ruled every sentence here from the drawings of 27.12.2026.
+ *
+ * ⚠️ IT SAYS WHAT A PERSON GETS, and what haamu IS moved to its own page one tap away
+ * (`product.what`). Measured the same day: 201 words and a link below the fold before
+ * anything could be pressed.
+ */
+export const start = {
+  title: "Send a link. Start chatting.",
+  lead: "A private chat with one friend. No account, no phone number, no email, nothing to install.",
+  go: "Start a private chat",
+  withKey: "Open with my KEY",
+  // Both halves are the same constant and the same fact `product.what` states.
+  promise: `Only you and your friend can read the messages. The messages auto-delete after ${span(MESSAGE_TTL_S)}.`,
+};
+
+/** The same page for somebody who opened an invite link or typed a code. */
+export const invited = {
+  title: "You are invited to a private chat",
+  lead: "No account, no phone number, no email, nothing to install.",
+  go: "Join the chat",
+  withKey: "Join with my KEY",
+  what: "What is haamu?",
+  ghost: "Join in Ghost mode",
+};
+
+/**
+ * §7.2's two intentions and §7.6's third, asked once somebody has said they want a chat.
+ *
+ * ⚠️ BOTH CARDS SAY WHAT THEY COST, because this is where the choice is made. "usually"
+ * is §7.6's measured word: a browser that reopens tabs can bring the chat back.
+ */
+export const keep = {
+  title: "How do you want to keep this chat?",
+  key: "With a KEY",
+  keyWhat: `You write down ${PHRASE_WORDS} words. They bring your chats back on any device. Old messages do not come back.`,
+  tab: "In this tab only (Ghost mode)",
+  tabWhat: "Nothing to write down. If you close this tab, the chat is usually lost.",
+  have: "I already have a KEY",
+};
 
 /**
  * ⭐⭐ THE SECOND LAYER, AND IT EXISTS BECAUSE THE ROUND SPLIT EXACTLY IN HALF.
@@ -359,7 +410,7 @@ export const terms = {
     // true about the subject.
     body: [
       `It is ${PHRASE_WORDS} short words, picked at random on this device the moment you set up. ` +
-        "They lock your conversations and contacts.",
+        "They lock your chats and contacts.",
 
       // ⚠️⚠️ THE HONEST FOOTNOTE TO "it never leaves this device", AND THE SURFACE
       // SENTENCE IS WHY IT IS OWED. §7.2 derives `roster_id = HKDF(K_master, …)` and
@@ -367,7 +418,7 @@ export const terms = {
       // them does. Left unsaid, the surface sentence invites a reader to conclude
       // that nothing derived from it travels either, which is not true.
       "The words themselves never leave this device. One number worked out from them does travel: " +
-        "it is what the server files your conversation list under, so that your other devices can " +
+        "it is what the server files your chat list under, so that your other devices can " +
         "find it. That number cannot be turned back into your words.",
 
       // ⭐ The collision, addressed rather than dodged — this is the one reader who
@@ -375,7 +426,7 @@ export const terms = {
       "KEY in capitals always means these words of yours.",
 
       "There is no account behind it, no email address, and no way to reset it. If it is lost, " +
-        "your conversations cannot be opened by anybody, including us.",
+        "your chats cannot be opened by anybody, including us.",
     ],
   },
 
@@ -418,7 +469,7 @@ export const terms = {
         "the server without the server learning what is in it.",
 
       `One person can open it, once. It lasts ${span(PAIRING_TTL_SECONDS)}. Opening ` +
-        "it is what sets the conversation up. Once opened it works no more.",
+        "it is what sets the chat up. Once opened it works no more.",
 
       // ⚠️ D-150 turned the pointer into the instruction. "it is what the six digits are for"
       // names the remedy without saying what to do with it; `terms["six-digits"]` says what to
@@ -445,7 +496,7 @@ export const terms = {
     body: [
       "Messages are scrambled on your device before they go anywhere, and unscrambled on your " +
         "friend's. In between, the server holds a mailbox — a generated id number — one public " +
-        "value left over from setting the conversation up, and the scrambled message itself.",
+        "value left over from setting the chat up, and the scrambled message itself.",
 
       // ⭐ HANNU'S REPLACEMENT, AND IT IS STRONGER THAN MINE. I had written *"that is
       // not a promise about how carefully it is run"* — D-112's construction again,
@@ -464,7 +515,7 @@ export const terms = {
         `never collected is held for at least ${days(EPOCH_SECONDS)} days, and goes when the ` +
         `mailbox is recycled — ${days(MAILBOX_LIFE_S)} days after that mailbox was made.`,
 
-      "Your conversation list is kept on the server too, so your other devices can find it. It is " +
+      "Your chat list is kept on the server too, so your other devices can find it. It is " +
         "encrypted under your KEY and filed under a number — no phone, no name, no email address — " +
         "and the server cannot read that either.",
     ],
@@ -478,8 +529,8 @@ export const terms = {
         "address, or anything else of yours. It is a place to put a message, and it means nothing " +
         "on its own.",
 
-      `Each conversation moves to a new mailbox every ${days(EPOCH_SECONDS)} days, so one ` +
-        "number does not follow a conversation around for its whole life.",
+      `Each chat moves to a new mailbox every ${days(EPOCH_SECONDS)} days, so one ` +
+        "number does not follow a chat around for its whole life.",
     ],
   },
 
@@ -537,7 +588,7 @@ export const terms = {
       // ⚠️ Hannu's edit drops my *"so this is not a check that two screens agree"* —
       // a negative clause explaining what the thing is NOT before saying what it is,
       // which is D-112's shape one more time. "Always" carries the same warning.
-      "Both ends of any finished conversation always show the same six digits. This is a check " +
+      "Both ends of any finished chat always show the same six digits. This is a check " +
         "that the person holding the other screen is the friend you meant to reach.",
 
       // ⚠️ Opened from §3.6.2's screen, so the same rule binds it: the kind may be
@@ -597,7 +648,7 @@ export const server = {
   cannotRead:
     "Messages go to the server encrypted. It holds 3 things: a [mailbox](mailbox), which is " +
     "a generated id number; one public value; and the scrambled message. Nothing that could open " +
-    "it ever reaches the server, so it cannot read your conversation.",
+    "it ever reaches the server, so it cannot read your chat.",
 
   // §5.4.1: deletion on acknowledged retrieval. §5.1.1: the unconditional expiry.
   // ⭐ Round 4: "the receiver's device", not "the other person's device" — this
@@ -615,7 +666,7 @@ export const server = {
   // number. It is the one thing this product does keep centrally and the copy
   // says so rather than letting "nothing is stored" be inferred.
   list:
-    "Your list of conversations is kept on the server too, encrypted under your KEY and filed " +
+    "Your list of chats is kept on the server too, encrypted under your KEY and filed " +
     "under a number. No phone, no name, no email address — and the server cannot read that either.",
 
   /**
@@ -650,7 +701,7 @@ export const server = {
   // again — and not one hour before.
   ghostAdds:
     "In this mode nothing is written to that list at all, so nothing in the server's database ties " +
-    "this conversation to any identity of yours.",
+    "this chat to any identity of yours.",
 };
 
 // ------------------------------------------------------------------ the phrase
@@ -675,6 +726,10 @@ export const phrase = {
   // correct recall among testers who memorised, against 88% among those who wrote
   // it down — and unlike a disk passphrase this secret has no redundant copy.
   writeItDown: "Write it down and keep it somewhere safe. A password manager is ideal.",
+
+  // D-203. The front page used to say this before anybody chose; now it is said to the
+  // person holding the KEY, which is the one moment it can still be acted on.
+  nobodyHasIt: "We do not have your KEY, and we cannot help you if you lose it.",
 
   /**
    * D-187 — the three headings of §7.4's setup, which had none.
@@ -802,7 +857,7 @@ export const phrase = {
     title: "You pasted the KEY.",
     body:
       "So please make very sure it is properly saved wherever you pasted it from. " +
-      "If you lose this KEY, nobody — not even us — can open your conversations again.",
+      "If you lose this KEY, nobody — not even us — can open your chats again.",
     ok: "OK",
   },
 
@@ -827,37 +882,16 @@ export const phrase = {
  * sentences walked past it.
  */
 export const nav = {
-  // The gate's two real choices.
-  //
-  // ⚠️ "Set up" ALONE SAID NOTHING ABOUT WHAT WAS BEING SET UP (feedback 14). It sat
-  // beside "I already have a phrase", so the pair only made sense read together and
-  // in order — which is not how anybody reads a screen.
-  setUp: "Set up a new KEY",
-  haveOne: "I already have a KEY",
-
-  /**
-   * §3, arriving with somebody's link (feedback 3).
-   *
-   * ⚠️⚠️ THE THREE CONTROLS ARE THE SAME THREE, AND THE LABELS ARE NOT. A person who
-   * followed a link is not deciding "do I want an identity" — they are deciding how
-   * to open the conversation in front of them, and the labels above answer a
-   * question they were not asking. Hannu wrote all three out himself and the third
-   * one is the finding: **Ghost mode was not visible as a way to open a link at
-   * all**, because its label described a way to start one.
-   */
-  arrived: {
-    setUp: "Open it, and set up a new KEY to keep it under",
-    haveOne: "Open it, and keep it under the KEY I have",
-    ghost: "Open it in Ghost mode — nothing is kept",
-  },
-
   // ⚠️⚠️ `noReset` IS GONE, AND IT IS NOT A DROPPED FACT (D-110). It read *"There is
   // no account, no email address and no way to reset the passphrase"* and it earned
   // its place on the gate for a good reason — §7.2's consequence is the one thing
   // about this product that surprises people afterwards, so it belongs where the
   // choice is made and not in a help page.
   //
-  // ⭐ It is deleted because `product.what` now carries it: *"We do not have it, and
+  // ⚠️ D-203: `product.what` is a page of its own now, so the same fact is said again on
+  // the screen where the KEY is written down (`phrase.nobodyHasIt`).
+  //
+  // ⭐ It was deleted because `product.what` carries it: *"We do not have it, and
   // we cannot help you if you lose it."* That is the same fact in the same place, in
   // words a person feels rather than parses — and Hannu spotted the duplication
   // himself while rewriting the page around it (*"leave this sentence away, the info
@@ -873,7 +907,7 @@ export const nav = {
   // names the destination is checkable by the person reading it; "Back" is only
   // checkable by pressing it.
   toStart: "Back to the start",
-  toConversations: "Conversations",
+  toConversations: "Chats",
 
   // The chat's own controls (feedback 14: a conversation has no name until one is
   // given, so "Rename" describes something that has not happened).
@@ -881,7 +915,7 @@ export const nav = {
   rename: "Change the name",
   // ⚠️ It is the label of a browser `prompt()`, above an empty box. D-150 made it the
   // instruction it always was — a question there reads as a question about the box.
-  namePrompt: "Name this conversation!",
+  namePrompt: "Name this chat!",
 
   // ⛔ THE THIRD OF D-173'S THREE. Renaming is a roster write like any other, and
   // `#rename` awaited it with nothing to catch it — so a refused write left the
@@ -892,7 +926,7 @@ export const nav = {
   // ⚠️ "Delete" ON ITS OWN NAMED NO OBJECT (feedback 9), on a screen that also
   // carried an ending. It deletes this conversation, on every device — which the
   // confirmation says, and which the label now at least points at.
-  delete: "Delete this conversation",
+  delete: "Delete this chat",
 
   // ⚠️ "Check for changes" NAMED NEITHER THE SOURCE NOR THE OBJECT, and round 3's
   // feedback called it "a mystery". It is §7.3.3 case 5: ask the server for the
@@ -942,8 +976,8 @@ export const nav = {
    * a list change. So the sentence was reporting the LIST and claiming about DEVICES.
    * ➡️ **A sentence may only claim about the thing its own comparison looked at.**
    */
-  checked: "No changes to your conversations.",
-  checkedChanged: "Your conversation list has been updated.",
+  checked: "No changes to your chats.",
+  checkedChanged: "Your chat list has been updated.",
 };
 
 // ------------------------------------------------ D-139 — the app bar and its menu
@@ -964,7 +998,7 @@ export const nav = {
  * `nav.toConversations`, because it is the same journey.
  */
 export const menu = {
-  back: "Conversations",
+  back: "Chats",
   more: "More",
 
   /**
@@ -991,6 +1025,11 @@ export const menu = {
   system: "System default",
   light: "Light",
   dark: "Dark",
+
+  // D-203. The names of the one button in the bar that switches the colours. ⚠️ Each says
+  // what pressing it GIVES, never what is showing now: the button is a picture only.
+  toLight: "Light colours",
+  toDark: "Dark colours",
 
   /**
    * D-159's language control, in the same menu as the colours and for the same
@@ -1071,7 +1110,7 @@ export const openLink = {
   // handed one thing by one friend and needs one place to put it; two fields would
   // make them classify it first, and the two are told apart by their shape at a
   // glance — `linkProblem` does exactly that and needs no help from the user.
-  control: "Open an invite link or code somebody sent you",
+  control: "I have an invite link or code",
   title: "Open an invite link or code",
 
   // ⚠️ D-150 split the second half off. One sentence carried two unrelated facts —
@@ -1110,7 +1149,7 @@ export const openLink = {
   // §3 gives one document one pairing session at a time, so a link arriving while
   // another is being set up has nowhere to go, and saying so beats overwriting the
   // one already running.
-  busy: "This tab is already setting up a conversation. Finish or cancel that one first.",
+  busy: "This tab is already setting up a chat. Finish or cancel that one first.",
 
   // The three ways a pasted string is not a link this app can use.
   notALink: "That does not look like an invite link. Paste the whole thing, from https onwards.",
@@ -1131,7 +1170,7 @@ export const unlock = {
    * person told they signed in goes looking for a way to sign out. What this screen
    * does is open conversations that are already on this device.
    */
-  title: "Open your conversations",
+  title: "Open your chats",
 
   // §7.2 asks for 128 MiB and D-034 measured 1.17 s on a decade-old Android; §7.5
   // records that without PRF this runs on EVERY unlock. A screen that looks frozen
@@ -1173,7 +1212,7 @@ export const unlock = {
   // Found while writing D-168's guard, which is the notice that stands where that control
   // would have gone.
   why:
-    "Your KEY is put through Argon2id at 128 MiB to open your conversations. On an old phone that " +
+    "Your KEY is put through Argon2id at 128 MiB to open your chats. On an old phone that " +
     "takes about a second, every time you type it in.",
 
   placeholder: "your KEY",
@@ -1238,11 +1277,11 @@ export const unlock = {
   damaged: {
     body:
       "This browser is holding something for this KEY that it cannot open. It is what this " +
-      "device uses to notice an out-of-date conversation list, so it will not go on without it.",
+      "device uses to notice an out-of-date chat list, so it will not go on without it.",
 
     note:
       "Deleting it lets you open normally. It resets the check that would notice an out-of-date " +
-      "conversation list. Your list itself is safe under your KEY and comes back when you type it.",
+      "chat list. Your list itself is safe under your KEY and comes back when you type it.",
 
     control: "Delete it and open",
   },
@@ -1251,7 +1290,7 @@ export const unlock = {
   // primitive, which presents as "the app forgot my chat" and sends the user to
   // re-pair over whatever channel they used the first time.
   stale:
-    "The server offered an older conversation list than this device has already seen. " +
+    "The server offered an older chat list than this device has already seen. " +
     "That should not happen. Nothing has been changed here; try again later, and do not re-pair " +
     "anything over a channel you are not sure of.",
 };
@@ -1291,7 +1330,7 @@ export const roster = {
     access_rule:
       "You have already checked in the last hour. You can check once an hour. A change made on " +
       "another device also arrives on its own the next time you add, rename or delete a " +
-      "conversation here.",
+      "chat here.",
 
     not_found: unlock.notFound,
     identity_exists: unlock.exists,
@@ -1348,7 +1387,7 @@ export const roster = {
     // an empty conversation in that slot — true of a few hundred bytes, and not the thing
     // that cannot be got back.
     roster_full:
-      "Your conversation list is full. Delete a conversation you no longer need to make room for a " +
+      "Your chat list is full. Delete a chat you no longer need to make room for a " +
       "new one — the list has a fixed size, and every deletion leaves its record behind your KEY.",
 
     // §9.3. Nothing the person did is wrong and nothing of theirs was lost.
@@ -1371,14 +1410,14 @@ export const roster = {
 // ------------------------------------------------------------------- the list
 
 export const list = {
-  title: "Conversations",
+  title: "Chats",
 
-  empty: "No conversations yet.",
+  empty: "No chats yet.",
 
   // ⚠️ FEEDBACK 8: with exactly one conversation in the list, *"Start a
   // conversation"* reads as an instruction about the one that is already there.
   // The word that removes the ambiguity is "new", and it costs nothing.
-  start: "Start a new conversation",
+  start: "Start a new chat",
 
   /**
    * What a conversation is called before anybody names it (feedback 14).
@@ -1407,7 +1446,7 @@ export const list = {
   roleJ: "you joined",
 
   // §7.3.1 rule 2's conflict, which was an inline sentence in `app/app.js`.
-  roleConflict: "2 devices disagreed about which side of a conversation this is.",
+  roleConflict: "2 devices disagreed about which side of a chat this is.",
 
   // §7.3.1 rule 8 (§3.4.1c, D-174). Two honest devices cannot reach this — both ends
   // derive the memo from the same invite link — so it reports a disagreement rather
@@ -1415,7 +1454,7 @@ export const list = {
   // `roleConflict` beside it: nothing about the conversation's security has changed,
   // and the one thing that stops being reliable is this list's own record of where
   // the conversation came from.
-  memoConflict: "2 devices disagreed about which invite link this conversation was made through.",
+  memoConflict: "2 devices disagreed about which invite link this chat was made through.",
 
   // §7.3.2: a device unlocking with no local history has no high-water mark, which
   // is exactly where the rollback aims. It cannot be closed, so the client shows
@@ -1423,24 +1462,24 @@ export const list = {
   // weak. The sentence is deliberately flat: it reports, it does not reassure.
   noHistory: (writtenAt, channels) =>
     `This device has not seen this list before. It says it was last saved on ${writtenAt}, ` +
-    `with ${channels} ${channels === 1 ? "conversation" : "conversations"}.`,
+    `with ${channels} ${channels === 1 ? "chat" : "chats"}.`,
 
   // §7.3.2 rule 3, in the same register as §3.5's tripwire. Not a refusal — the
   // blob is authentic; what is wrong is the server's account of it.
   versionMismatch:
-    "The server's version of your conversation list does not match the list itself. " +
+    "The server's version of your chat list does not match the list itself. " +
     "The list is genuine. Treat anything the server says about it with suspicion.",
 
   // §7.3.1 rule 4 (0.8.10): when two devices' clocks are equal nothing
   // discriminates, and a rename that disappeared silently is worse than one that
   // announced itself.
   nameUnresolved: (kept) =>
-    `2 devices renamed a conversation at the same moment. This one is still called “${kept}”.`,
+    `2 devices renamed a chat at the same moment. This one is still called “${kept}”.`,
 
   // ⚠️ §7.3.1a: a channel gone with no tombstone cannot be produced by §7.3.1's
   // rules from an honest server.
   unexplained: (n) =>
-    `${n} ${n === 1 ? "conversation is" : "conversations are"} missing from the list the server sent, ` +
+    `${n} ${n === 1 ? "chat is" : "chats are"} missing from the list the server sent, ` +
     "and nothing in it explains why. Do not re-pair anything until you know more.",
 
   /**
@@ -1473,7 +1512,7 @@ export const list = {
    * client never takes.
    */
   elsewhere:
-    "Your conversation list has been changed somewhere other than here. Your KEY is in use " +
+    "Your chat list has been changed somewhere other than here. Your KEY is in use " +
     "in another browser or on another device, and while that lasts each message from the " +
     "other person arrives in only one place — here or there, never both. Use one at a time.",
 
@@ -1502,7 +1541,7 @@ export const list = {
    * memory, which is the only clock either of us has here.
    */
   elsewhereAway:
-    "Your conversation list was changed somewhere other than here, at some point since you " +
+    "Your chat list was changed somewhere other than here, at some point since you " +
     "last used haamu in this browser. Your KEY was used in another browser or on another " +
     "device. If it is still in use there, each message from the other person arrives in " +
     "only one place — here or there, never both.",
@@ -1531,14 +1570,14 @@ export const deletion = {
   // after it lands and never before. Under the old order this sentence would have been
   // false in the one case that matters: the notice had already gone.
   notRemoved:
-    "This conversation was not deleted. Nothing was changed here or on your other devices, " +
+    "This chat was not deleted. Nothing was changed here or on your other devices, " +
     "and the other person was not told.",
 
   // §3.6.2's third answer, failing. ⭐ IT CARRIES ONE SENTENCE THE OTHER DOES NOT,
   // because the person pressing this has just decided the far end is not their friend
   // — and the conversation they meant to destroy is still open in front of them.
   notRemovedWrong:
-    "This conversation was not deleted. Nothing was changed here or on your other devices. " +
+    "This chat was not deleted. Nothing was changed here or on your other devices. " +
     "Do not send anything in it until it is gone.",
 
   // ⚠️ §7.3.1a FORBIDS the obvious sentence here. The roster keeps deletions
@@ -1581,7 +1620,7 @@ export const deletion = {
   // holds it, which is the entire reason the section requires the disclosure. What is true is
   // that nothing DRAWS it, and that is also the exact answer to the question he asked.
   trace:
-    "The date of the deleted conversation is saved behind your KEY. " +
+    "The date of the deleted chat is saved behind your KEY. " +
     "It is not shown on any screen.",
 
   /**
@@ -1596,7 +1635,7 @@ export const deletion = {
    * were shown that one form; six other sentences in this file were hidden the same way.
    * `test/samples.mjs` now renders every branch and refuses a literal no sample can reach.
    */
-  suspect: (n) => `${n} ${n === 1 ? "conversation was" : "conversations were"} deleted from another device.`,
+  suspect: (n) => `${n} ${n === 1 ? "chat was" : "chats were"} deleted from another device.`,
 
   // ⚠️⚠️ AND THIS IS THE SENTENCE THE EIGHTH HOLE MADE NECESSARY. §7.3.1a offers an
   // undo; §7.3.1 rule 1 drops every channel whose root hashes to a merged
@@ -1634,7 +1673,7 @@ export const chat = {
   send: "Send",
 
   /** Ghost mode has no list and no name, so the heading needs something to be. */
-  thisOne: "This conversation",
+  thisOne: "This chat",
 
   // §5.4.2's distinct local states, in words rather than codes.
   //
@@ -1686,7 +1725,7 @@ export const chat = {
   // been re-established, which is why the banner above tells the person to send first. The two
   // strings are one instruction in two places and must not drift apart.
   staleSession:
-    "A message is lost. It arrived before this conversation was re-established — please ask your " +
+    "A message is lost. It arrived before this chat was re-established — please ask your " +
     "friend to resend.",
   // ⚠️⚠️ §6.7.2, ADDED 2026-08-24, AND IT IS THE ONE LINE IN THIS FILE THAT NAMES THE
   // SERVER AS THE ACTOR. Every other refusal above describes a state — a version, a
@@ -1724,7 +1763,7 @@ export const chat = {
   // first, or you receive nothing.** ⚠️ The same defect as `feedback_legal_text_drift`'s worst
   // member: a sentence that is true and tested and still does not tell somebody what to do.
   reconnect: {
-    what: "Please send a message to reconnect this conversation.",
+    what: "Please send a message to reconnect this chat.",
     cost: "Before you send a new message you cannot receive messages from your friend.",
 
     // ⚠️⚠️ THIS ONE IS SENT, NOT SHOWN — the automatic first message (Hannu, 2026-08-18).
@@ -1735,7 +1774,7 @@ export const chat = {
     // ⚠️ IT MUST READ AS SOMETHING A PERSON WOULD ACCEPT SEEING IN THEIR OWN SENT LOG,
     // because that is where it lands — on both screens, as a message from the sender.
     // "Reconnecting old conversation." says what happened and claims nothing else.
-    sent: "Reconnecting old conversation.",
+    sent: "Reconnecting old chat.",
     // ⚠️⚠️ THE LAST SENTENCE IS GONE, ON THE THIRD ASKING (D-151). It read *"Your friend's
     // screen shows nothing about this, so the messages will look sent."* He dropped it in
     // round 25 and D-148's note kept it on the grounds that he had not complained about it.
@@ -1755,7 +1794,7 @@ export const chat = {
     // ⚠️ "they" SURVIVES THE CUT and D-016b's allowlist entry still holds: *"the browser
     // where they first arrived"* is the old messages, read and ruled in round 26.
     why:
-      "Your KEY brings your conversations back to every browser you type it in, but it does not " +
+      "Your KEY brings your chats back to every browser you type it in, but it does not " +
       "open the messages. Old messages open only in the browser where they first arrived.",
     /**
      * On the list, where somebody arriving in a new browser lands first.
@@ -1776,8 +1815,8 @@ export const chat = {
      */
     some: (n) =>
       n === 1
-        ? `${n} conversation cannot receive until you send a message in it.`
-        : `${n} conversations cannot receive until you send a message in each.`,
+        ? `${n} chat cannot receive until you send a message in it.`
+        : `${n} chats cannot receive until you send a message in each.`,
   },
 
   // ⚠️ "Polling" IS NOT AN ERROR and saying so would be a lie about the design:
@@ -1787,7 +1826,7 @@ export const chat = {
   polling: "checking",
 
   localOnly:
-    "This conversation is on this device only. It is not in your list, so it will not appear on " +
+    "This chat is on this device only. It is not in your list, so it will not appear on " +
     "your other devices and it will not survive this browser's data being cleared.",
 
   // ⚠️ §4.2: one browser holds one connection, in whichever tab won the election.
@@ -1829,7 +1868,7 @@ export const chat = {
   // ⚠️ 0.8.12: reached only after `flow/message.js` has run out of restarts, which
   // means another tab of this browser is writing to this conversation without
   // pause. Nothing was sent — so the sentence has to say that, and say what to do.
-  busyElsewhere: "Not sent: another tab of this browser is using this conversation. Try again.",
+  busyElsewhere: "Not sent: another tab of this browser is using this chat. Try again.",
 
   // ⚠️⚠️ EVERY OTHER SEND FAILURE, AND UNTIL 2026-08-24 THERE WAS NO SENTENCE FOR IT
   // AT ALL — `app.js` printed `not sent: ${err.message}` straight into the
@@ -1930,7 +1969,7 @@ export const tabs = {
   // exists to avoid. It is `.linkish` now: the same treatment as every other "or do this
   // instead" in the product. ⭐ "Move it" also left "it" to be guessed on a screen whose
   // subject changes twice; the noun is the conversation.
-  useHere: "Move the conversation to this tab",
+  useHere: "Move the chat to this tab",
 
   // ⚠️ It reassures without naming a cause. The cause is that a phone stops a tab it is
   // not showing, and a stopped tab can hold storage the running one needs — true,
@@ -2028,9 +2067,9 @@ export const ending = {
     "This removes your messages from this browser now, and forgets your KEY here.\n\n" +
     "Your KEY does not bring those messages back here, and your other devices cannot send them. " +
     "The other people keep their own copies.\n\n" +
-    "No conversation is ended and nobody is told anything. They stay open for the other people and " +
-    "on your other devices. Type your KEY here again and your list of conversations comes back, " +
-    "with every conversation in it empty.\n\n" +
+    "No chat is ended and nobody is told anything. They stay open for the other people and " +
+    "on your other devices. Type your KEY here again and your list of chats comes back, " +
+    "with every chat in it empty.\n\n" +
     "Your browser has written traces to this device. This does not reach them — to remove them, " +
     "clear this site's data in your browser settings.",
 
@@ -2075,7 +2114,7 @@ export const ending = {
   thoroughConfirm:
     "This also takes what the button beside it leaves here: your colour and language choices, " +
     "anything a second KEY has stored in this browser, and anything an older version left behind.\n\n" +
-    "It also resets the check that would notice an out-of-date conversation list. Your list itself " +
+    "It also resets the check that would notice an out-of-date chat list. Your list itself " +
     "is safe under your KEY and comes back when you type it.",
 };
 
@@ -2226,7 +2265,7 @@ export const lock = {
   // D-107 — and deleting the guard because the string left this constant would have
   // dropped §4.3's honesty requirement without anything noticing.
   coveredWhat: [
-    "Ghost mode has no KEY, so if you cannot remember your PIN, ending the conversation is the " +
+    "Ghost mode has no KEY, so if you cannot remember your PIN, ending the chat is the " +
       "only way on.",
   ],
 
@@ -2249,8 +2288,8 @@ export const lock = {
    * bypass was found two days earlier. Every check was green: the button was painted from
    * a constant, the constant was translated, and the sentence was grammatical.
    */
-  show: "Show the conversation",
-  showList: "Show my conversations",
+  show: "Show the chat",
+  showList: "Show my chats",
 
   // ⚠️ THE WAY OUT OF A FORGOTTEN PIN, IN THE MODE THAT HAS ONE. It runs the same lock
   // the control on the list screen runs — the keys go, and the eight words bring them
@@ -2302,7 +2341,7 @@ export const pin = {
   // explain."* ⭐ D-110's two-layer answer is exactly the shape that fits — the surface
   // keeps his short sentence, and the reader who wants to know which number is which
   // taps the numbers. `terms["cover-when"]` below.
-  lead: `haamu covers the screen in [${COVER_BLUR_MS / 60000}/${COVER_IDLE_MS / 60000} min](cover-when). Your PIN shows your conversations again.`,
+  lead: `haamu covers the screen in [${COVER_BLUR_MS / 60000}/${COVER_IDLE_MS / 60000} min](cover-when). Your PIN shows your chats again.`,
 
   // D-153: the range is two digits, from the two constants.
   ask: `${PIN_MIN} to ${PIN_MAX} digits.`,
@@ -2405,7 +2444,7 @@ export const pin = {
    * above states the timing once, and D-153's rule is that a quantity comes from a
    * constant — a second copy of it in a second sentence is a second thing to keep in step.
    */
-  offBody: "haamu still covers the screen when you have been away. Your device's own check shows your conversations again, instead of a PIN.",
+  offBody: "haamu still covers the screen when you have been away. Your device's own check shows your chats again, instead of a PIN.",
   /**
    * ⚠️⚠️ THE WAY OUT IS NAMED HERE BECAUSE §7.5.3 RULE 5 KEEPS IT ON THE SCREEN. A
    * platform can forget a credential — §7.5.1 measured five of them accumulating on one
@@ -2434,8 +2473,8 @@ export const pin = {
    * instruction. A ternary over two of them is an exhaustive match right up to the moment
    * it silently stops being one.
    */
-  coverAsk: "Give your PIN to show your conversations.",
-  coverAskQuick: "Your device checks that it is you, and your conversations come back.",
+  coverAsk: "Give your PIN to show your chats.",
+  coverAskQuick: "Your device checks that it is you, and your chats come back.",
   coverAskBoth: "Let your device check that it is you, or give your PIN.",
   wrong: "That is not your PIN.",
 
@@ -2765,7 +2804,6 @@ export const ghost = {
     is §7.6's own: the restore is **not realised on Android or iOS**, so on a phone it
     really is gone and on a desktop it may not be.
   */
-  offer: "Ghost mode — no KEY, and losing this tab usually loses the conversation",
 
   /**
    * ⚠️⚠️ ONE LINE UNDER THE LINK, AND §7.6's EXACTNESS RULE BINDS IT HARDEST HERE.
@@ -2776,7 +2814,7 @@ export const ghost = {
    * `notErased` two screens later is where that gets its full sentence.
    */
   offerWhat:
-    "A Ghost conversation is never added to your contacts and never reaches your other devices. " +
+    "A Ghost chat is never added to your contacts and never reaches your other devices. " +
     "Closing the tab almost always loses it — but it is not erased, so end it deliberately.",
 
   // ⚠️⚠️ §7.6 STATES ITS GUARANTEE EXACTLY AND FORBIDS THE TWO SENTENCES EVERYBODY
@@ -2791,9 +2829,9 @@ export const ghost = {
   // already says so at length. A mode that removes one link is not a mode that removes
   // them all, and the last sentence now points at the paragraph that has the rest.
   what:
-    "This conversation stays in this browser tab. It is never added to a conversation list, so " +
-    "the server holds no record of it beside your other conversations, and there is no way to " +
-    "open it on another device. What the server can see of any conversation, it can still see " +
+    "This chat stays in this browser tab. It is never added to a chat list, so " +
+    "the server holds no record of it beside your other chats, and there is no way to " +
+    "open it on another device. What the server can see of any chat, it can still see " +
     "of this one.",
 
   // ⚠️ THE COST IS STATED BEFORE THE CHOICE, not after it. Phase 0.5 measured five
@@ -2802,7 +2840,7 @@ export const ghost = {
   // "looking exactly as though the conversation should still be there, and it is
   // gone", and that the client owes this user an explanation rather than a blank.
   cost:
-    "If this tab closes, expect the conversation to be gone: there is no KEY, and no copy on " +
+    "If this tab closes, expect the chat to be gone: there is no KEY, and no copy on " +
     "any other device. A browser that reopens your tabs can sometimes bring it back on this " +
     "device, so ending it deliberately is the only way to be sure.",
 
@@ -2851,7 +2889,7 @@ export const ghost = {
   // reopens tabs can reopen this, so end it on purpose.
   notErased:
     "When this tab is open, the browser writes on your device. That cannot be prevented. The " +
-    "conversation is not scrubbed off your device when the tab goes, and a browser that reopens " +
+    "chat is not scrubbed off your device when the tab goes, and a browser that reopens " +
     "your tabs can sometimes open it again here. If you want it gone: end it deliberately, then " +
     "clear this site's data in your browser settings.",
 
@@ -2862,7 +2900,7 @@ export const ghost = {
   // choices on the gate still works, rather than to fail quietly on a dead link.
   noStore:
     "This browser will not let this page keep anything, even for one tab, so there is nowhere " +
-    "for the conversation to live. Setting up a KEY works instead.",
+    "for the chat to live. Setting up a KEY works instead.",
 
   // §7.6 describes one root and one role. A second conversation would need a list
   // to hold it, and a list in `sessionStorage` is the roster machinery this mode
@@ -2873,7 +2911,7 @@ export const ghost = {
   // can — `sessionStorage` is per tab, so the limit is one per TAB and never one per
   // browser, and the sentence now says which.
   linkElsewhere:
-    "Only one Ghost conversation per browser tab. " +
+    "Only one Ghost chat per browser tab. " +
     "Open the invite link in a new tab, or end this one first.",
 
   // The one control on the Ghost chat: with no list to delete from, deleting this
@@ -2886,7 +2924,7 @@ export const ghost = {
   // the conversation is NOT scrubbed off the device, and "clear" is the word that reads as
   // scrubbing. "Delete" is what the rest of the product calls removing a conversation, and
   // it is exactly as strong as §7.8 permits — no stronger.
-  end: "End and delete this conversation",
+  end: "End and delete this chat",
 
   // ⚠️ §7.8's PERMITTED WORDING, IN THE MODE WITH NOTHING TO COME BACK TO. The Kept
   // control's second half — "you will need your eight words to open it again" — is
@@ -2897,7 +2935,7 @@ export const ghost = {
   // whose opening words differ from the control that opened it makes a person wonder
   // whether they pressed the thing they meant to.
   endConfirm:
-    "End and delete this conversation — removes it from this browser now.\n\n" +
+    "End and delete this chat — removes it from this browser now.\n\n" +
     "There is no KEY and no copy anywhere else, so nothing can reopen it. " +
     "The other person keeps their own copy of what you sent.",
 
@@ -2924,7 +2962,7 @@ export const ghost = {
   // works) is not lost: it moved into the sentence below, next to the control, which is
   // where D-120 says the answer to a worry belongs.
   duplicated:
-    "This tab is a copy of another tab that has this conversation open. Only one tab can work " +
+    "This tab is a copy of another tab that has this chat open. Only one tab can work " +
     "properly — please press “Remove this copy” and use the working tab.",
 
   // ⚠️ IT REMOVES THIS COPY ONLY, and the sentence has to say so — the person is
@@ -2938,14 +2976,14 @@ export const ghost = {
   // than the gap". Nothing is shown to the user in that case, and this is the note
   // that says why nothing is shown: there is no honest thing to show.
   noCensus:
-    "This browser cannot tell whether another tab has the same conversation open. If you have " +
+    "This browser cannot tell whether another tab has the same chat open. If you have " +
     "duplicated this tab, close the duplicate.",
 };
 
 // -------------------------------------------- §7.3.1a — the panic action
 
 export const panic = {
-  control: "Delete every conversation, everywhere",
+  control: "Delete every chat, everywhere",
 
   placeholder: "your KEY",
 
@@ -2962,9 +3000,9 @@ export const panic = {
   // Promising a remote wipe here would be the most consequential false claim in
   // the product.
   reach:
-    "This deletes your conversation list itself, so every device of yours that asks the server for " +
+    "This deletes your chat list itself, so every device of yours that asks the server for " +
     "it afterwards will drop them. A device that is switched off, offline, or simply carrying on with " +
-    "conversations it already had may never ask — and until it does, it still shows what it had.",
+    "chats it already had may never ask — and until it does, it still shows what it had.",
 
   // §7.3.1a forbids the obvious sentence. Tombstones never expire, and `root_hash`
   // is a commitment that outlives what it records.
@@ -2982,7 +3020,7 @@ export const panic = {
   // Plural, same words, same reason — a third round of that, and the pair has now moved
   // together three times.
   keeps:
-    "The dates of the deleted conversations are saved behind your KEY. " +
+    "The dates of the deleted chats are saved behind your KEY. " +
     "They are not shown on any screen.",
 
   // ⚠️ And the other side keeps theirs — the same limit the single-conversation
@@ -3021,10 +3059,10 @@ export const panic = {
   // screen is asking: it explains why the identity CANNOT be deleted, to a person who has
   // just been reassured that it is not. `otherSide` above already promises the notice.
   survives:
-    "Your KEY keeps working afterwards, and opens an empty list. This deletes conversations, " +
+    "Your KEY keeps working afterwards, and opens an empty list. This deletes chats, " +
     "not your KEY.",
 
-  done: "Your conversations have been deleted from the list. This device has been cleared.",
+  done: "Your chats have been deleted from the list. This device has been cleared.",
 
   // §6.7.1, from here. ⚠️ SENT, NEVER SEEN — the same rule as the single deletion.
   // ⚠️ BOTH NUMBERS ARE COMPUTED AND SO IS THE GRAMMAR (D-082). "the other person"
@@ -3034,19 +3072,19 @@ export const panic = {
   // can know. ⭐ "the other person" stays singular because it is singular per
   // conversation, which is what makes this read correctly at one and at fifty (D-082).
   told: (n, of) =>
-    `${plural(of, "conversation")} deleted, and a closing notice was sent to the other person in ${n} of them.`,
+    `${plural(of, "chat")} deleted, and a closing notice was sent to the other person in ${n} of them.`,
 
   // ⚠️ IT MUST NOT CLAIM NON-DELIVERY EITHER. It said *"nothing reached them"*, and a
   // send that fails locally cannot tell "never arrived" from "arrived, answer lost" —
   // the same ignorance that forbids the promise in the other direction.
   toldNone:
-    "The conversations were deleted. No closing notice could be sent, and their copies " +
+    "The chats were deleted. No closing notice could be sent, and their copies " +
     "are still open on their devices.",
 
   // §7.3.1a: reachable from a device the user has never used before, with the
   // passphrase alone — the scenario is a device that is gone.
   // ⚠️ IT NO LONGER SAYS "everything". See `survives` above.
-  fromGate: "I need to delete every conversation",
+  fromGate: "Delete all my chats",
 };
 
 // ----------------------------------------------------------------- §3 pairing
@@ -3088,6 +3126,9 @@ export const pairing = {
    */
   title: "Your invite link",
 
+  // D-203. The page where a link is shown says what to do with it.
+  sendTitle: "Send this link to your friend",
+
   // §2.1, D-018: the invite link goes to ONE person, once. Phase 0.5 measured
   // people trying to reuse it, which is why this is the first sentence and not a
   // note.
@@ -3105,9 +3146,25 @@ export const pairing = {
   // who believed the link itself was addressed had no reason to read the digits out.
   // ⭐ D-153's split survives untouched: ONCE and ONE PERSON still lead, the duration is
   // still its own sentence, and the correction rides in a dash clause after both.
-  linkIsOnce:
-    "This invite link works once, for one person — whoever opens it first. " +
-    `It lasts ${span(PAIRING_TTL_SECONDS)}. Send it however you normally talk to that person.`,
+  // ⭐ D-203: Hannu's shorter one. ONCE and ONE PERSON still lead and the duration is still
+  // the constant. "whoever opens it first" is said in `terms["invite-link"]` and, where it
+  // matters, by `verification` beside the six digits.
+  linkIsOnce: `The link works once, for one person, and lasts ${span(PAIRING_TTL_SECONDS)}.`,
+
+  // ⚠️ "Come back" IS THE POINT: §3's reveal needs the page that made the link, and on a
+  // phone the person has just left it for the application the link is sent with.
+  comeBack: "Come back to this page after you have sent the link. The chat opens here.",
+
+  // The words that travel with the link when a phone's own Share sheet is used.
+  shareText: "Let's chat privately here. No account, nothing to install.",
+  share: "Share the link",
+
+  // §3 step 3, on the friend's side: nothing can happen until the inviter's page is open.
+  // Until D-203 this wait was a bare "Waiting for the other person".
+  friendAway: {
+    title: "Your friend is not here yet.",
+    body: "Tell your friend that you have joined. The chat opens here when your friend comes back to haamu.",
+  },
 
   /**
    * ⚠️⚠️ FEEDBACK 12, AND THE ANSWER TO IT IS *NO* — SO THE PRODUCT HAS TO SAY SO
@@ -3156,11 +3213,6 @@ export const pairing = {
     // in the paragraph a person reads while waiting. ⚠️ The second one was not in his
     // batch; leaving it would have kept the odd word in the same paragraph it was cut
     // from, which reads worse than either version.
-    kept:
-      `The invite link works for ${span(PAIRING_TTL_SECONDS)}. If you change your mind, or ` +
-      "it went somewhere you did not mean it to go, cancel it. If you close this browser before your " +
-      "friend opens it, the invite link still works for the rest of that time — next time you " +
-      "type your KEY you can carry on with it, or cancel it then.",
     ghost:
       "Keep this tab open until your friend has opened it. In Ghost mode this tab is holding your half " +
       "of the pairing — close it and the invite link cannot be finished, and you will both need a new one.",
@@ -3269,24 +3321,6 @@ export const pairing = {
     go: "Carry on",
   },
 
-  // ⚠️ THE JOINER ARRIVES AT THE GATE HOLDING A LINK AND UNTIL NOW IT SAID NOTHING
-  // ABOUT THAT. §3's session lives a day (D-136); the first thing this person saw was
-  // a choice between setting up a phrase and typing one they have never had, with
-  // no indication that either would lead back to the link they clicked. It is also
-  // the one moment Ghost mode is obviously the right answer, which is why the
-  // sentence belongs here rather than in a note further down.
-  arrived:
-    "Somebody sent you an invite link to a conversation. Choose how to open it — either way works.",
-
-  // ⚠️⚠️ THE SAME SENTENCE FOR §2.2's CODE, AND IT IS NOT A DUPLICATE. The gate told
-  // somebody who had just typed in a code that they had been sent an invite LINK —
-  // found by driving two browsers through the whole flow, and unfindable any other
-  // way, because the string is perfectly correct wherever it was looked at. ⭐ D-018
-  // cuts both ways: naming one thing consistently is only worth anything if it is
-  // the thing in front of the reader.
-  arrivedCode:
-    "Somebody sent you a code for a conversation. Choose how to open it — either way works.",
-
   /**
    * §3.6.2 — and the previous sentence here was teaching the wrong test (D-081).
    *
@@ -3366,11 +3400,12 @@ export const pairing = {
   // with its own mechanism. ⚠️ `pairing.wrongConfirm` is what says what stopping means
   // and it is unchanged — if that ever goes, this note has to come back.
   sasWhat:
-    "The person at the other end of this conversation has these same [six digits](six-digits). " +
+    "The person at the other end of this chat has these same [six digits](six-digits). " +
     "Make ABSOLUTELY sure that person is your friend, and not somebody who stole the invitation " +
     "on the way!",
 
-  copy: "Copy invite link",
+  copy: "Copy",
+  copyLink: "Copy invite link",
   copied: "Copied",
 
   // The clipboard was refused — some browsers do, and some configurations do.
@@ -3389,10 +3424,13 @@ export const pairing = {
    * answer what the testers reported — a friend at the other end of a telephone — and a
    * label promising anything more general would quietly claim it did.
    */
-  toQr: "My friend is here with me",
+  //
+  // ⚠️ D-203: "QR code" is Hannu's ruling from the drawings, and it replaces the situation
+  // as the label. It stands beside Share and Copy, where the question is HOW to send.
+  toQr: "QR code",
 
   qr: {
-    hide: "Hide the square",
+    hide: "Hide the QR code",
 
     /**
      * ⭐ "The same invite link" is the load-bearing phrase. Everything the person has
@@ -3458,7 +3496,13 @@ export const pairing = {
   // ⚠️ His line was *"My friend cannot open invite link, show a code I can read or send."*
   // The article is back (D-018 names the thing "the invite link", never bare) and the comma
   // splice is a dash. Nothing else of his was touched.
-  toCode: "My friend cannot open this invite link — show a code I can read or send",
+  //
+  // ⚠️ D-203 SHORTENED THE LABEL, so what pressing it does moved into the question that
+  // follows. The invite link stops working, and it may already have been sent.
+  toCode: "My friend cannot open the link",
+  toCodeConfirm:
+    `haamu makes a code of ${CODE_CHARS} characters that you can read out or send in a text message.\n\n` +
+    "The invite link stops working. Do you want to make the code?",
 
   code: {
     // The same three facts as `linkIsOnce`, because they are the same three facts.
@@ -3515,15 +3559,13 @@ export const pairing = {
      * resumable pairing, which is queued — makes it false, and the line must move to
      * the switch itself on the day either lands.
      */
-    replacedLink: "The invite link is cancelled. This code opens the conversation now.",
+    replacedLink: "The invite link is cancelled. This code opens the chat now.",
 
     step: "Preparing the code…",
   },
 
-  // §2.1's fragment, which never reaches the server. It was written into the HTML.
-  fragmentNote: "The secret is the part after the # . Browsers never send that part to the server.",
-
   cancel: "Cancel",
+  cancelLink: "Cancel this link",
 
   /**
    * §3.6.2's three answers. Only one of them is a stored state — "not yet" is the
@@ -3573,7 +3615,7 @@ export const pairing = {
   // nothing on the device records whether a link or a spoken code built the channel. The
   // sentence this replaces was already careful about that; only its VERB was wrong.
   wrongConfirm:
-    "Delete this conversation?\n\n" +
+    "Delete this chat?\n\n" +
     "This removes it here. The invitation is spent either way — to reach your friend you will " +
     "need a fresh invitation, passed between you a different way than this one was.",
 
@@ -3645,9 +3687,9 @@ export const pairing = {
    * not about whether anything happened.
    */
   tripwire:
-    "Somebody else tried to open this invite link. The conversation went to whoever answered " +
+    "Somebody else tried to open this invite link. The chat went to whoever answered " +
     "first, and nothing here can tell you whether that was your friend. Compare the six digits " +
-    "before you trust this conversation, and delete it if they do not match.",
+    "before you trust this chat, and delete it if they do not match.",
 
   failure: {
     link_malformed:
@@ -3736,8 +3778,8 @@ export const pairing = {
     // something. ⭐ Rule 2's *"SHOULD open the conversation it already has"* is the
     // behaviour; this is the half that explains it.
     own_channel:
-      "This invite link made a conversation you already have, so that conversation is open here. " +
-      "An invite link makes one conversation, and this one has made it.",
+      "This invite link made a chat you already have, so that chat is open here. " +
+      "An invite link makes one chat, and this one has made it.",
 
     // ⛔ §3.4.1c RULE 5: the note that says the invite link is this identity's own could
     // not be written, so no invite link was created. ⚠️ THE FIRST WORDS ARE THE STATE,
@@ -3850,7 +3892,7 @@ export const verification = {
    */
   title: "Compare the six digits",
 
-  unverified: "The [six digits](six-digits) have not been compared for this conversation.",
+  unverified: "The [six digits](six-digits) have not been compared for this chat.",
 
   /**
    * ⚠️⚠️ `unverifiedWhat` IS DELETED ON THE TESTER ROUND'S EXPLICIT INSTRUCTION, AND
@@ -3892,15 +3934,15 @@ export const verification = {
    * settles who is at the far end; it does not un-hold the link. That is why the
    * last sentence is here and why the banner is not gated on `verified`.
    */
-  tripwireTitle: "Somebody else opened this conversation's invite link",
+  tripwireTitle: "Somebody else opened this chat's invite link",
 
   tripwire:
-    "Somebody besides your friend had this invite link and tried to use it. The conversation " +
+    "Somebody besides your friend had this invite link and tried to use it. The chat " +
     "went to whoever answered first, and nothing here can tell you whether this is your friend.\n\n" +
     "Compare the [six digits](six-digits) with your friend out loud. If they match, this is " +
-    "your friend. If they do not, delete this conversation and pair again with a new invite " +
+    "your friend. If they do not, delete this chat and pair again with a new invite " +
     "link, sent a different way.\n\n" +
-    "This notice stays until the conversation is deleted. Comparing the digits does not remove " +
+    "This notice stays until the chat is deleted. Comparing the digits does not remove " +
     "it: it tells you who is at the far end, not that nobody else ever held the invite link.",
 
   check: "Compare the six digits",
@@ -3909,7 +3951,7 @@ export const verification = {
   // time — which is the whole reason "later" is a usable answer rather than a
   // polite way of saying never.
   checkLater:
-    "These are the same six digits as when this conversation started. Read them to your friend " +
+    "These are the same six digits as when this chat started. Read them to your friend " +
     "and compare.",
 
   matched: "They are the same",
@@ -3943,7 +3985,7 @@ export const closing = {
    * bounded best-effort send — one attempt, no retry, no acknowledgement, and a
    * server that can simply drop it. What the product actually does is TRY.
    */
-  willTell: "We will try once to send the other person a notice that this conversation has ended.",
+  willTell: "We will try once to send the other person a notice that this chat has ended.",
 
   // ⚠️ FEEDBACK 1. "They have been told." — told WHAT? The sentence was written
   // beside the code that sends the notice, where the subject is obvious, and read
@@ -3957,7 +3999,7 @@ export const closing = {
    * never happened. ⭐ Feedback 1's requirement survives the correction: the
    * sentence still says WHAT the notice says, which is the part a person wants.
    */
-  sent: "A closing notice was sent, saying that you ended the conversation.",
+  sent: "A closing notice was sent, saying that you ended the chat.",
 
   // ⚠️ THE UNCERTAINTY IS THE POINT, AND SAYING SO IS STILL THE POINT. Nothing about
   // the deletion changes — the conversation is gone from here either way — and a person
@@ -3970,11 +4012,11 @@ export const closing = {
   // correction was made to the success sentence two lines above, whose comment says a
   // peer may simply withhold the notice.
   notSent:
-    "The conversation has been deleted here, but there is no confirmation that the other person " +
+    "The chat has been deleted here, but there is no confirmation that the other person " +
     "was told. Their copy is still open on their device.",
 
   // The receiving end.
-  theyLeft: "This conversation has ended.",
+  theyLeft: "This chat has ended.",
 
   theyLeftWhat:
     "The other person ended it, and their copy of it is gone. Nothing more can be sent here.",
@@ -3982,7 +4024,7 @@ export const closing = {
   // Hannu's own wording for feedback 10, and it matches the design: §3's links are
   // single-use and the channel is being removed at the far end, so there is
   // nothing left to invite anybody through.
-  startAnother: "Start a new conversation if you want to carry on.",
+  startAnother: "Start a new chat if you want to carry on.",
 
   // ⚠️ WHAT ARRIVED IS AN ANNOUNCEMENT AND NEVER A DELETION (§6.7.1 rule 6). The
   // receiver's history is the receiver's, and the sentence has to say so — a
