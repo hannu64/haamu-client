@@ -1,12 +1,14 @@
-/* `/how`, `/fi/how`, the Finnish copy of the front page, the sitemap and robots.txt.
+/* `/how`, the pages for people who search, the Finnish copy of the front page, the sitemap
+ * and robots.txt.
  *
- * The sentences are in `pages/how.mjs` and not in `ui/copy.js`, so the rules that the app's
+ * The sentences are in `pages/how.mjs` and `pages/topics.mjs` and not in `ui/copy.js`, so the rules that the app's
  * sentences are held to are asked here again.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { check, equal, section, done } from "./harness.mjs";
 import { build, PAGES, SITE } from "../pages/build.mjs";
 import { how } from "../pages/how.mjs";
+import { topics } from "../pages/topics.mjs";
 
 const read = (name) => readFileSync(new URL(`../app/${name}`, import.meta.url), "utf8");
 const written = build();
@@ -29,6 +31,11 @@ section("the Finnish front page is the app, line for line, below its head");
 
 section("every page names itself, its other language and nothing else");
 const FILES = { front: { en: "index.html", fi: "fi.html" }, how: { en: "how.html", fi: "how.fi.html" } };
+for (const t of topics) FILES[t.id] = { en: `${t.file}.html`, fi: `${t.file}.fi.html` };
+const readPages = [["how", how], ...topics.map((t) => [t.id, t])];
+// The public copy of this folder has no server beside it: there that check has nothing to read.
+const routes = new URL("../../server/internal/api/client.go", import.meta.url);
+const server = existsSync(routes) ? readFileSync(routes, "utf8") : "";
 const titles = [];
 for (const [page, at] of Object.entries(PAGES)) {
   for (const lang of ["en", "fi"]) {
@@ -49,14 +56,25 @@ for (const [page, at] of Object.entries(PAGES)) {
   }
 }
 equal("no two pages share a title", new Set(titles).size, titles.length);
-for (const lang of ["en", "fi"]) check(`/how ${lang} — the heading is the title`, read(FILES.how[lang]).includes(`<h1>${how[lang].title}</h1>`));
+for (const [page, words] of readPages)
+  for (const lang of ["en", "fi"]) {
+    const html = read(FILES[page][lang]);
+    const at = PAGES[page][lang];
+    check(`${at} — the heading is the title`, html.includes(`<h1>${words[lang].title}</h1>`));
+    // A page nothing links to is a page nobody finds, and a Finnish reader stays in Finnish.
+    const others = readPages.filter(([x]) => x !== page).map(([x]) => PAGES[x][lang]);
+    const linked = [...html.slice(html.indexOf("<main>")).matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]);
+    equal(`${at} — links to the other pages, in its own language only`, [...new Set(linked)].sort().join(), [PAGES.front[lang], ...others].sort().join());
+    if (server) check(`${at} — the server knows the address, with a slash at the end too`, ["", "/"].every((s) => new RegExp(`"${at}${s}": +"/app/${FILES[page][lang].replaceAll(".", "\\.")}"`).test(server)));
+  }
 check("robots.txt names the sitemap and closes no page", /^Sitemap: https:\/\/haamu\.app\/sitemap\.xml$/m.test(read("robots.txt")) && !/^Disallow: \/$/m.test(read("robots.txt")));
 check("the front page links to the page, so that it can be found", /<a id="go-how"[^>]* href="\/how">/.test(read("index.html")) && /<a id="go-how"[^>]* href="\/fi\/how">/.test(read("fi.html")));
 
 section("the two languages say the same things");
 const flat = (o, at = "") => (typeof o === "string" ? [[at, o]] : Object.entries(o).flatMap(([k, v]) => flat(v, at ? `${at}.${k}` : k)));
-const en = new Map(flat(how.en));
-const fi = new Map(flat(how.fi));
+const both = (lang) => new Map(readPages.flatMap(([page, words]) => flat(words[lang], page)));
+const en = both("en");
+const fi = both("fi");
 equal("the same sentences exist", [...fi.keys()].join(), [...en.keys()].join());
 {
   // "1 day" and "24 h" are one constant, as in `test/copy-fi.mjs`.

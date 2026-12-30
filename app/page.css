@@ -1,4 +1,4 @@
-/* The pages that are read and not used: `how.html` and `how.fi.html`.
+/* The pages that are read and not used: `/how` and those of `pages/topics.mjs`.
  *
  * Its own stylesheet, because `app.css` lays out an app of exactly one window's height, and
  * these scroll like any page. The colours are the app's, copied by hand as in `ended.css`.

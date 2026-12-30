@@ -2360,6 +2360,10 @@ export const pin = {
   what:
     "A PIN does not replace your KEY. It hides what is on the screen from somebody who picks up " +
     "this device. Somebody who knows this browser well can bypass the PIN but not your KEY.",
+  // The same paragraph in Ghost mode, which has no KEY to compare a PIN with (Hannu, 30.12.2026).
+  whatGhost:
+    "A PIN hides what is on the screen from somebody who picks up this device. Somebody who knows " +
+    "this browser well can bypass it.",
 
   /**
    * ⭐ THE ONE REAL HARM THAT ARITHMETIC COULD NOT FIX, ANSWERED IN WORDS. The stored

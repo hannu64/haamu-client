@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- GENERATED FILE: do not edit by hand. The sentences are in client/pages/topics.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Encrypted chat in the browser: what the server sees</title>
+    <meta name="description" content="haamu encrypts every message on your device, and only your friend's device can open it. What the server sees, and what encryption cannot do." />
+    <link rel="canonical" href="https://haamu.app/encrypted-chat" />
+    <link rel="alternate" hreflang="en" href="https://haamu.app/encrypted-chat" />
+    <link rel="alternate" hreflang="fi" href="https://haamu.app/fi/salattu-keskustelu" />
+    <link rel="alternate" hreflang="x-default" href="https://haamu.app/encrypted-chat" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="haamu" />
+    <meta property="og:url" content="https://haamu.app/encrypted-chat" />
+    <meta property="og:title" content="Encrypted chat in the browser: what the server sees" />
+    <meta property="og:description" content="haamu encrypts every message on your device, and only your friend's device can open it. What the server sees, and what encryption cannot do." />
+    <meta property="og:image" content="https://haamu.app/app/preview.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/app/icon.png" />
+    <link rel="apple-touch-icon" href="/app/icon.png" />
+    <link rel="stylesheet" href="/app/page.css" />
+    <script src="/app/theme-boot.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="wordmark" href="/">haamu</a>
+      <span class="gloss">haamu is Finnish for ghost</span>
+      <a class="lang" href="/fi/salattu-keskustelu" hreflang="fi" lang="fi">Suomeksi</a>
+    </header>
+    <main>
+      <svg class="ghostart" viewBox="0 0 132 96" aria-hidden="true" focusable="false">
+        <path class="sheet" d="M6 90V42a30 30 0 0 1 60 0v48l-10-8-10 8-10-8-10 8-10-8z" />
+        <ellipse class="ink" cx="28" cy="42" rx="3.6" ry="5" />
+        <ellipse class="ink" cx="46" cy="42" rx="3.6" ry="5" />
+        <path class="smile" d="M30 55q7 6 14 0" />
+        <path class="bubble" d="M84 8h34a10 10 0 0 1 10 10v14a10 10 0 0 1-10 10H88l-12 9 1-14a10 10 0 0 1-3-7V18A10 10 0 0 1 84 8z" />
+        <circle class="dot" cx="90" cy="25" r="3.4" />
+        <circle class="dot" cx="101" cy="25" r="3.4" />
+        <circle class="dot" cx="112" cy="25" r="3.4" />
+      </svg>
+      <h1>Encrypted chat in the browser: what the server sees</h1>
+      <p class="lead">haamu is an end-to-end encrypted chat that runs in the browser. Your device encrypts each message before it leaves, and only your friend's device can open it.</p>
+      <p><a class="go" href="/">Start a private chat</a></p>
+
+      <h2>What the server sees</h2>
+      <p>The server sees that a mailbox with a generated number received an encrypted message of some size, at some time. It does not see what you wrote, and it does not see a name, an email address or a phone number.</p>
+      <p>If you have a KEY, the server also keeps your chat list, so that your other devices can find it. The list is encrypted, and only your KEY opens it.</p>
+      <p>The server also sees the IP address of your device, as every website does. haamu does not write it into its database or its logs.</p>
+
+      <h2>How long the server keeps a message</h2>
+      <p>The server deletes a message as soon as your friend's device has collected it. A message that nobody collects is deleted after 7 to 14 days.</p>
+
+      <h2>Is it really your friend?</h2>
+      <p>Encryption keeps other people out of the chat. It does not tell you who opened the link.</p>
+      <p>When the chat opens, both of you see the same six digits. Ask your friend, on the phone or face to face, which six digits are on your friend's screen. If they are the same, the person in the chat is your friend.</p>
+
+      <h2>What encryption cannot do</h2>
+      <ul>
+        <li><strong>It does not protect an open screen.</strong> Somebody who holds your unlocked phone sees what is on it.</li>
+        <li><strong>It does not stop your friend.</strong> Your friend can take a picture of the screen, or tell others what you wrote.</li>
+        <li><strong>It does not hide that a message was sent.</strong> The server sees when an encrypted message arrived and how big it was.</li>
+        <li><strong>You trust the page that we send you.</strong> haamu runs in the browser, so its code comes from our server each time you open it. All of that code is <a href="https://github.com/hannu64/haamu-client">public</a>, so anybody can check it.</li>
+      </ul>
+
+      <h2>Has anybody checked haamu?</h2>
+      <p>The protocol has had outside reviews, but no professional security firm has audited it.</p>
+
+      <h2>Read more</h2>
+      <ul>
+        <li><a href="/how">How haamu works: a private chat without an account</a></li>
+        <li><a href="/disappearing-messages">Disappearing messages: a chat that empties in 24 hours</a></li>
+        <li><a href="/chat-link">Chat by link: no account, no phone number, no app</a></li>
+      </ul>
+
+      <p><a class="go" href="/">Start a private chat</a></p>
+    </main>
+    <footer><p>Made in Finland by <a href="https://zumitomi.fi/">Zumitomi Oy</a></p></footer>
+  </body>
+</html>

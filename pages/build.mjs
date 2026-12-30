@@ -3,7 +3,8 @@
  *   app/how.html, app/how.fi.html   "How haamu works", from `how.mjs`
  *   app/fi.html                     `app/index.html` with a Finnish head. The server gives it
  *                                   at /fi; the app in it is the same, line for line.
- *   app/sitemap.xml                 the four addresses
+ *   app/<file>.html, <file>.fi.html the pages for people who search, from `topics.mjs`
+ *   app/sitemap.xml                 every address
  *
  * Run `node pages/build.mjs`, then `./stamp.sh`. `test/pages.mjs` fails while a written
  * file differs from what this would write, so a forgotten run cannot be shipped.
@@ -14,11 +15,18 @@ import * as copy from "../src/ui/copy.js";
 import { FI } from "../src/ui/copy.fi.js";
 import { PHRASE_WORDS } from "../src/protocol/passphrase.js";
 import { how } from "./how.mjs";
+import { topics } from "./topics.mjs";
 
 const app = fileURLToPath(new URL("../app/", import.meta.url));
 export const SITE = "https://haamu.app";
 /** The address of every page in both languages. */
-export const PAGES = { front: { en: "/", fi: "/fi" }, how: { en: "/how", fi: "/fi/how" } };
+export const PAGES = {
+  front: { en: "/", fi: "/fi" },
+  how: { en: "/how", fi: "/fi/how" },
+  ...Object.fromEntries(topics.map((t) => [t.id, t.at])),
+};
+/** The heading of every page that is read and not used, for the links between them. */
+const heading = (page, lang) => (page === "how" ? how : topics.find((t) => t.id === page))[lang].title;
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rich = (s) =>
@@ -59,20 +67,25 @@ const GHOST = `<svg class="ghostart" viewBox="0 0 132 96" aria-hidden="true" foc
 /** D-204: the first and the eighth word, and six stars for each word between them. */
 const EXAMPLE = ["apple", ...Array(PHRASE_WORDS - 2).fill("******"), "river"].join(" ");
 
-function howPage(lang) {
+const p = (s, cls = "") => `<p${cls && ` class="${cls}"`}>${rich(s)}</p>`;
+const items = (tag, list) => `<${tag}>\n        ${list.map((s) => `<li>${s}</li>`).join("\n        ")}\n      </${tag}>`;
+const linkTo = (page, lang) => `<a href="${PAGES[page][lang]}">${esc(heading(page, lang))}</a>`;
+
+/** The frame that these pages share: the bar, the ghost, the heading, the button and the other pages. */
+function readPage(page, lang, { title, description, lead }, body, source) {
   const t = how[lang];
   const other = lang === "en" ? "fi" : "en";
   const start = PAGES.front[lang];
-  const p = (s, cls = "") => `<p${cls && ` class="${cls}"`}>${rich(s)}</p>`;
   const button = `<p><a class="go" href="${start}">${esc(t.go)}</a></p>`;
+  const rest = Object.keys(PAGES).filter((x) => x !== "front" && x !== page);
   return `<!doctype html>
-<!-- GENERATED FILE: do not edit by hand. The sentences are in client/pages/how.mjs. -->
+<!-- GENERATED FILE: do not edit by hand. The sentences are in client/pages/${source}. -->
 <html lang="${lang}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    ${naming(PAGES.how, lang, t.title, t.description)}
+    ${naming(PAGES[page], lang, title, description)}
     <link rel="stylesheet" href="/app/page.css" />
     <script src="/app/theme-boot.js"></script>
   </head>
@@ -80,18 +93,31 @@ function howPage(lang) {
     <header>
       <a class="wordmark" href="${start}">${copy.product.name}</a>
       ${t.gloss ? `<span class="gloss">${esc(t.gloss)}</span>` : ""}
-      <a class="lang" href="${PAGES.how[other]}" hreflang="${other}" lang="${other}">${t.other}</a>
+      <a class="lang" href="${PAGES[page][other]}" hreflang="${other}" lang="${other}">${t.other}</a>
     </header>
     <main>
       ${GHOST}
-      <h1>${esc(t.title)}</h1>
-      ${p(t.lead, "lead")}
+      <h1>${esc(title)}</h1>
+      ${p(lead, "lead")}
       ${button}
 
-      <h2>${esc(t.steps.title)}</h2>
-      <ol>
-        ${t.steps.list.map((s) => `<li>${rich(s)}</li>`).join("\n        ")}
-      </ol>
+      ${body}
+
+      <h2>${esc(t.more)}</h2>
+      ${items("ul", rest.map((x) => linkTo(x, lang)))}
+
+      ${button}
+    </main>
+    <footer>${p(t.maker)}</footer>
+  </body>
+</html>
+`;
+}
+
+function howPage(lang) {
+  const t = how[lang];
+  return readPage("how", lang, t, `<h2>${esc(t.steps.title)}</h2>
+      ${items("ol", t.steps.list.map(rich))}
       ${p(t.steps.after)}
 
       <h2>${esc(t.keep.title)}</h2>
@@ -111,22 +137,23 @@ function howPage(lang) {
       ${t.messages.body.map((s) => p(s)).join("\n      ")}
 
       <h2>${esc(t.without.title)}</h2>
-      <ul>
-        ${t.without.list.map((s) => `<li>${rich(s)}</li>`).join("\n        ")}
-      </ul>
+      ${items("ul", t.without.list.map(rich))}
       ${p(t.without.after)}
 
       <h2>${esc(t.questions.title)}</h2>
       ${t.questions.list
-        .map(({ q, a }) => `<details>\n        <summary>${esc(q)}</summary>\n        ${a.map((s) => p(s)).join("\n        ")}\n      </details>`)
-        .join("\n      ")}
+        .map(({ q, a, more }) => {
+          const answer = [...a.map((s) => p(s)), ...(more ? [`<p>${linkTo(more, lang)}</p>`] : [])];
+          return `<details>\n        <summary>${esc(q)}</summary>\n        ${answer.join("\n        ")}\n      </details>`;
+        })
+        .join("\n      ")}`, "how.mjs");
+}
 
-      ${button}
-    </main>
-    <footer>${p(t.maker)}</footer>
-  </body>
-</html>
-`;
+function topicPage(topic, lang) {
+  const t = topic[lang];
+  const part = ({ h, ol, ul, p: ps = [] }) =>
+    [`<h2>${esc(h)}</h2>`, ol && items("ol", ol.map(rich)), ul && items("ul", ul.map(rich)), ...ps.map((s) => p(s))].filter(Boolean).join("\n      ");
+  return readPage(topic.id, lang, t, t.parts.map(part).join("\n\n      "), "topics.mjs");
 }
 
 /** Exactly one place, or the build stops: a head that was not replaced must never ship. */
@@ -179,6 +206,7 @@ export function build() {
   return {
     "how.html": howPage("en"),
     "how.fi.html": howPage("fi"),
+    ...Object.fromEntries(topics.flatMap((t) => [[`${t.file}.html`, topicPage(t, "en")], [`${t.file}.fi.html`, topicPage(t, "fi")]])),
     "fi.html": finnishFront(readFileSync(app + "index.html", "utf8")),
     "sitemap.xml": sitemap(),
   };

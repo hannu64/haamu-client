@@ -225,6 +225,7 @@ export const FI = {
   "pin.confirmAsk": "Kirjoita se uudelleen.",
   "pin.save": "Tallenna PIN",
   "pin.what": "PIN ei korvaa AVAINTASI. Se piilottaa sen, mitä näytöllä on, siltä, joka ottaa tämän laitteen käteensä. Se, joka tuntee tämän selaimen, pystyy ohittamaan PIN-luvun mutta ei AVAINTASI.",
+  "pin.whatGhost": "PIN piilottaa sen, mitä näytöllä on, siltä, joka ottaa tämän laitteen käteensä. Se, joka tuntee tämän selaimen hyvin, pystyy ohittamaan sen.",
   "pin.warn": "Älä käytä PIN-numeroa, jota käytät jossain muualla, äläkä kirjoita sitä mihinkään, mitä säilytät tämän laitteen vieressä.",
   "pin.refused.not_digits": "PIN on pelkkiä numeroita.",
   "pin.refused.too_short": "PIN on vähintään 6 numeroa.",

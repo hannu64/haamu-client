@@ -20,4 +20,34 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/how" />
     <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/how" />
   </url>
+  <url>
+    <loc>https://haamu.app/encrypted-chat</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/encrypted-chat" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/salattu-keskustelu" />
+  </url>
+  <url>
+    <loc>https://haamu.app/fi/salattu-keskustelu</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/encrypted-chat" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/salattu-keskustelu" />
+  </url>
+  <url>
+    <loc>https://haamu.app/disappearing-messages</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/disappearing-messages" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/katoavat-viestit" />
+  </url>
+  <url>
+    <loc>https://haamu.app/fi/katoavat-viestit</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/disappearing-messages" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/katoavat-viestit" />
+  </url>
+  <url>
+    <loc>https://haamu.app/chat-link</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/chat-link" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/keskustelu-linkilla" />
+  </url>
+  <url>
+    <loc>https://haamu.app/fi/keskustelu-linkilla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://haamu.app/chat-link" />
+    <xhtml:link rel="alternate" hreflang="fi" href="https://haamu.app/fi/keskustelu-linkilla" />
+  </url>
 </urlset>

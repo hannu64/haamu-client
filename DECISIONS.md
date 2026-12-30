@@ -5546,6 +5546,24 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-208. Three pages for people who search, and an honest PIN sentence where there is no KEY
+
+**2026-12-30, Hannu:** *"some of the text should be divide to several pages with distinct keywords stressed and
+in the title -tags."* He approved all 49 sentences, English and Finnish, from a numbered sheet.
+
+- **`/encrypted-chat`, `/disappearing-messages`, `/chat-link`**, and in Finnish `/fi/salattu-keskustelu`,
+  `/fi/katoavat-viestit`, `/fi/keskustelu-linkilla`. Each has search words, a title and a description of its own, and
+  links to the others. Sentences in `client/pages/topics.mjs`, written by `pages/build.mjs`, held to `/how`'s rules by
+  `test/pages.mjs`, which also compares the addresses with the server's list.
+- **No page about "no phone number".** privis.app has one, and two of our own sites would compete for the same search.
+- **`/how` stays the page to start from.** "What can the server see?" has a short answer there now, and the long one
+  moved to `/encrypted-chat`: the same text at two addresses helps neither.
+- **What the pages admit is part of the text and not a footnote:** an open screen, a friend who copies, the size and the time
+  of a message, the code that comes from our server each time, and that no security firm has audited the protocol.
+- **The PIN screen said "A PIN does not replace your KEY" in Ghost mode too, where there is no KEY.** Ghost mode has its
+  own sentence (`copy.pin.whatGhost`).
+- Step B will change the first step of `/how` and `/chat-link` (how the chat is kept is no longer asked at the start).
+
 ### D-207. The name in the bar leads to the first view, and "Ghost mode" on the front page has a way back
 
 **2026-12-30, Hannu, testing the live site.** *"The headline or 'logo' haamu in the upper left corner

@@ -2638,7 +2638,7 @@ async function showPinSet(after = null, why = "") {
   text("pin-set-confirm-ask", copy.pin.confirmAsk);
   text("pin-set-note", "");
   text("pin-set-go", copy.pin.save);
-  text("pin-set-what", copy.pin.what);
+  text("pin-set-what", isGhost() ? copy.pin.whatGhost : copy.pin.what);
   text("pin-set-warn", copy.pin.warn);
   // ⚠️ BOTH ROWS, not just the confirmation. `savePin` refuses on two counts, and the
   // length refusal leaves BOTH rows standing — so an edit to either one can be the edit

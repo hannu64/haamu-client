@@ -1261,6 +1261,11 @@ check(
   copy.pin.what
 );
 check(
+  "⭐ in Ghost mode, which has no KEY, the same screen names none and is as honest about the PIN",
+  !/KEY/.test(copy.pin.whatGhost) && /can bypass it/.test(copy.pin.whatGhost),
+  copy.pin.whatGhost
+);
+check(
   "⛔ and the cover screen no longer carries it — that is the point of the move",
   !/bypass|still reach what is behind it/i.test(joined(copy.lock.coveredWhat) + " " + joined(copy.lock.coveredWhatKept)),
   joined(copy.lock.coveredWhatKept)

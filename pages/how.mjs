@@ -18,7 +18,7 @@ import { BLUR_MS, COVER_BLUR_MS, COVER_IDLE_MS } from "../src/flow/lock.js";
 import { product, start } from "../src/ui/copy.js";
 import { FI } from "../src/ui/copy.fi.js";
 
-const SOURCE = "https://github.com/hannu64/haamu-client";
+export const SOURCE = "https://github.com/hannu64/haamu-client";
 const linkDays = PAIRING_TTL_SECONDS / 86400;
 const hours = MESSAGE_TTL_S / 3600;
 const min = (ms) => ms / 60000;
@@ -91,14 +91,10 @@ export const how = {
         {
           q: "What can the server see?",
           a: [
-            "The server sees that a mailbox with a generated number received an encrypted message of some size, " +
-              "at some time. It does not see what you wrote, and it does not see a name, an email address or a " +
-              "phone number.",
-            "If you have a KEY, the server also keeps your chat list, so that your other devices can find it. " +
-              "The list is encrypted, and only your KEY opens it.",
-            "The server also sees the IP address of your device, as every website does. haamu does not write it " +
-              "into its database or its logs.",
+            "The server sees that an encrypted message arrived, when it arrived and how big it was. It cannot read " +
+              "the message.",
           ],
+          more: "encrypted",
         },
         {
           q: "What if somebody else opens my link first?",
@@ -151,6 +147,7 @@ export const how = {
         },
       ],
     },
+    more: "Read more",
     other: "Suomeksi",
     gloss: product.gloss,
     maker: "Made in Finland by [Zumitomi Oy](https://zumitomi.fi/)",
@@ -225,14 +222,10 @@ export const how = {
         {
           q: "Mitä palvelin näkee?",
           a: [
-            "Palvelin näkee, että postilaatikko, jolla on luotu numero, sai jonkin kokoisen salatun viestin " +
-              "jollain hetkellä. Se ei näe, mitä kirjoitit, eikä se näe nimeä, sähköpostiosoitetta tai " +
-              "puhelinnumeroa.",
-            "Jos sinulla on AVAIN, palvelin säilyttää myös keskustelulistasi, jotta muut laitteesi löytävät sen. " +
-              "Lista on salattu, ja vain AVAIMESI avaa sen.",
-            "Palvelin näkee myös laitteesi IP-osoitteen, kuten jokainen verkkosivusto. haamu ei kirjoita sitä " +
-              "tietokantaansa eikä lokeihinsa.",
+            "Palvelin näkee, että salattu viesti saapui, milloin se saapui ja kuinka suuri se oli. Se ei pysty " +
+              "lukemaan viestiä.",
           ],
+          more: "encrypted",
         },
         {
           q: "Mitä jos joku muu avaa linkkini ensin?",
@@ -285,6 +278,7 @@ export const how = {
         },
       ],
     },
+    more: "Lue lisää",
     other: "In English",
     gloss: "",
     maker: "Suomessa tehnyt [Zumitomi Oy](https://zumitomi.fi/fi/)",
