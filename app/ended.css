@@ -47,6 +47,7 @@ h1 { font-size: 1.1rem; letter-spacing: 0.06em; text-transform: lowercase; color
    palette above: this page must not depend on the application's stylesheet. */
 .masthead { margin: 0 0 1.5rem; }
 h1.wordmark { font-size: 1.9rem; letter-spacing: 0.01em; text-transform: none; color: var(--fg); margin: 0; line-height: 1.1; }
+h1.wordmark a { text-decoration: none; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; margin-bottom: 1rem; }
 .note { color: var(--muted); font-size: 0.92rem; }
 a { color: inherit; }

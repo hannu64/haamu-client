@@ -154,6 +154,7 @@ function finnishFront(index) {
     "product.title": copy.product.title,
   }))
     html = swap(html, `>${english}</`, `>${FI[path]}</`);
+  html = swap(html, `<a id="bar-home" href="${PAGES.front.en}">`, `<a id="bar-home" href="${PAGES.front.fi}">`);
   return html.replaceAll(`href="${PAGES.how.en}"`, `href="${PAGES.how.fi}"`);
 }
 

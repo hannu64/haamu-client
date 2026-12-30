@@ -351,6 +351,9 @@ h1.wordmark {
   margin: 0;
   line-height: 1.2;
 }
+/* The way back to the first view. `BRAND_LEADS` in `app.js` takes the address away on the
+   screens where it must not lead anywhere, and then it is only the name. */
+h1.wordmark a { display: inline-block; color: inherit; text-decoration: none; padding: 0.6rem 0.8rem 0 0; margin-top: -0.6rem; }
 .gloss {
   color: var(--muted);
   font-size: 0.78rem;

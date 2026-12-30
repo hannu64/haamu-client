@@ -5546,6 +5546,24 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-207. The name in the bar leads to the first view, and "Ghost mode" on the front page has a way back
+
+**2026-12-30, Hannu, testing the live site.** *"The headline or 'logo' haamu in the upper left corner
+should be a link to the basic first view of the page. Now if I press the link 'haamu tila' there is no
+link on that page to get back."*
+
+- **What he met was not Ghost mode's own screen, which has had "Back to the start" all along.** §4.3's
+  PIN screen (D-195) stands in front of it, and that one had no way off except choosing a PIN. The
+  reason written there, that a way back would be a way around a mandatory PIN, holds in Kept mode. A
+  Ghost session with no chat in it has nothing to protect, so there `#pin-set` now offers "Back to the
+  start" and discards the empty session, as `#ghost-back` does.
+- **`BRAND_LEADS` in `app.js` says for every screen where the name leads**, and it is that screen's own
+  way back. It is `null`, and the name is plain text, where something waits for an answer or stands in
+  front of something: the cover, a link that is out, the six digits, an unlock that is running, a copied
+  or resting tab, the offer of a passkey. In a chat the bar shows the friend's name and an arrow, as before.
+- A plain press never loads the page again: that would lose an invite link on the way in, and an open KEY.
+- Guards: `test/app-document.mjs` (the table names every screen), `probe-bar-home.mjs` in a browser.
+
 ### D-206. haamu can be found: "How haamu works" has an address of its own
 
 **2026-12-30, Hannu approved all 44 sentences, English and Finnish, from a numbered sheet.** His

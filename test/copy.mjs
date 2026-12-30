@@ -1437,7 +1437,7 @@ const produced = new Set(all.map(([, s]) => s.trim()).filter(Boolean));
 for (const [name, html] of pages) {
   check(
     `${name} — the masthead is the product name (D-083), not the protocol token`,
-    html.includes(`<h1 class="wordmark">${copy.product.name}</h1>`),
+    new RegExp(`<h1 class="wordmark"><a (id="bar-home" )?href="/">${copy.product.name}</a></h1>`).test(html),
     copy.product.name
   );
 

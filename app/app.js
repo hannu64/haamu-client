@@ -336,6 +336,8 @@ const barMode = (id) => {
   // which is right: a document with no session is not in Ghost mode.
   show("bar-back", chat && !isGhost());
   show("bar-brand", !chat);
+  if (brandLeads(id)) $("bar-home").href = document.documentElement.lang === "fi" ? "/fi" : "/";
+  else $("bar-home").removeAttribute("href");
   // ⚠️ THE CONVERSATION'S CONTROLS ARE IN THE MENU AND BELONG TO THE CONVERSATION.
   // Leaving them on show elsewhere would offer "Delete this conversation" from the
   // conversation list, where there is no conversation open for it to mean.
@@ -617,6 +619,49 @@ const RERENDER = {
 };
 
 /**
+ * Where a press on the name in the bar leads, one entry per screen (Hannu, 30.12.2026: the
+ * name goes to the first view, as on any website).
+ *
+ * ⚠️ IT IS THE SCREEN'S OWN WAY BACK AND NEVER A WAY AROUND A QUESTION. Where the entry is
+ * `null` the name is plain text, for the reason beside it. A plain press never loads the page
+ * again: that would lose an invite link on the way in, and an open KEY with it.
+ */
+const BRAND_LEADS = {
+  gate: () => showGate(),
+  keep: () => showGate(),
+  how: () => showGate(),
+  setup: () => showGate(),
+  write: () => showGate(),
+  confirm: () => showGate(),
+  pasted: () => showGate(),
+  enter: () => showGate(),
+  working: null, // a KEY is being opened
+  home: () => openHome(),
+  progress: null, // an invite link is out, and "Cancel this link" is the way to leave it
+  verify: null, // the six digits wait for an answer
+  chat: null, // the bar shows the friend's name and an arrow instead
+  failure: () => backToStart(),
+  panic: () => leavePanic(),
+  ghost: () => leaveGhost(),
+  duplicate: null, // a copy of a tab, with one thing to do
+  covered: null, // the cover stands in front of the chats
+  paste: () => leavePaste(),
+  dormant: null, // the chats are open in another tab
+  "pin-set": () => leavePinSet(), // only where `pinBack` says so
+  "quick-offer": null, // a question with two answers
+  "quick-off": () => openHome(),
+  "pin-off": () => openHome(),
+};
+
+const brandLeads = (id) => (id === "pin-set" && !pinBack ? null : BRAND_LEADS[id]);
+
+$("bar-home").addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  void brandLeads(shownScreen)?.();
+});
+
+/**
  * The tick, on whichever language is actually in force.
  *
  * ⚠️⚠️ IT ASKS `resolve()` AND NOT `current()`, WHICH IS THE OPPOSITE OF `markTheme()`,
@@ -754,6 +799,7 @@ let pinWrong = 0; // wrong entries since the cover went up
 let coverEntry = null; // §7.5's decoded record for the covered session (D-200), or null
 let pinSlowUntil = 0; // Ghost mode only — the instant another try is allowed
 let pinAfter = null; // what to run once a PIN has been chosen
+let pinBack = null; // the way off `#pin-set` without choosing one, where there is one
 let channel = null; // its message flow — this tab's, for SENDING
 let seen = new Map(); // channelHash → msg ids already in the log
 let pendingJoin = null; // a link this tab arrived with, held until there is a roster
@@ -2566,8 +2612,10 @@ function clearPinBoxes(id) {
  * ⚠️⚠️ THERE IS NO WAY PAST IT THE FIRST TIME, AND THAT IS HANNU'S DECISION RATHER THAN
  * a default: *"Everybody must set one."* Two gentler shapes were offered — off until
  * turned on, and offered once with a skip — and he chose the one that guarantees the
- * defence exists. ⚠️ The cancel control therefore appears only when there is already a
- * PIN to fall back to, which is what makes it a CHANGE rather than an escape.
+ * defence exists. ⚠️ So there are two ways off this screen and neither skips the PIN: back to
+ * the list, when there is already one, and back to the start from a Ghost session that holds
+ * no chat yet. Until 30.12.2026 the second was missing, and "Ghost mode" on the front page
+ * led to a screen with no way back.
  */
 async function showPinSet(after = null, why = "") {
   pinAfter = after;
@@ -2590,7 +2638,6 @@ async function showPinSet(after = null, why = "") {
   text("pin-set-confirm-ask", copy.pin.confirmAsk);
   text("pin-set-note", "");
   text("pin-set-go", copy.pin.save);
-  text("pin-set-cancel", copy.nav.cancel);
   text("pin-set-what", copy.pin.what);
   text("pin-set-warn", copy.pin.warn);
   // ⚠️ BOTH ROWS, not just the confirmation. `savePin` refuses on two counts, and the
@@ -2599,7 +2646,10 @@ async function showPinSet(after = null, why = "") {
   const forgetRefusal = () => text("pin-set-note", "");
   paintPinBoxes("pin-set-boxes", pinFlow.PIN_MAX, forgetRefusal);
   paintPinBoxes("pin-set-confirm", pinFlow.PIN_MAX, forgetRefusal);
-  show("pin-set-cancel", Boolean(session?.pinRecord));
+  if (session?.pinRecord) pinBack = backToStart;
+  else pinBack = isGhost() && !(await session.ghost.channel()) ? leaveGhost : null;
+  text("pin-set-cancel", pinBack === leaveGhost ? copy.nav.toStart : copy.nav.cancel);
+  show("pin-set-cancel", Boolean(pinBack));
   only("pin-set");
 }
 
@@ -5635,7 +5685,8 @@ function openPasteLink(from) {
 
 $("go-paste").addEventListener("click", () => openPasteLink("gate"));
 $("home-paste").addEventListener("click", () => openPasteLink("home"));
-$("paste-back").addEventListener("click", () => (pasteReturn === "home" ? openHome() : showGate()));
+const leavePaste = () => (pasteReturn === "home" ? openHome() : showGate());
+$("paste-back").addEventListener("click", leavePaste);
 
 /**
  * Why a pasted link is checked before it is used, and navigation is not.
@@ -6055,9 +6106,9 @@ $("keep-tab-go").addEventListener("click", goGhost);
 // ⚠️ "BACK" HAS TO UNDO `openGhost`, not merely navigate away from it. Reaching
 // this screen minted a session id and a pickle key into `sessionStorage`, and a tab
 // that visited the mode and left must not still be a Ghost tab afterwards — the
-// boot path below resumes on what it finds. It is safe here and ONLY here, because
-// this screen exists only before there is a conversation to lose.
-$("ghost-back").addEventListener("click", async () => {
+// boot path below resumes on what it finds. It is safe on `#ghost` and on `#pin-set`
+// while `showPinSet` finds no chat, and ONLY there: before there is one to lose.
+async function leaveGhost() {
   const going = session;
   session = null;
   if (going?.mode === "ghost") {
@@ -6065,7 +6116,8 @@ $("ghost-back").addEventListener("click", async () => {
     await going.ghost.discard();
   }
   showGate();
-});
+}
+$("ghost-back").addEventListener("click", () => void leaveGhost());
 
 // Same wrapping as `create`, and for the same reason — and `pairingRun` must be set
 // on every route into a pairing, or "my friend cannot open a link" has nothing to
@@ -6108,12 +6160,13 @@ $("covered-quick").addEventListener("click", () => void liftCoverWithQuick());
 // §4.3's second tier, chosen. `savePin` returns to whatever asked for it.
 $("pin-set-go").addEventListener("click", () => void savePin());
 
-// ⚠️ ONLY REACHABLE WHEN THERE IS ALREADY A PIN — `showPinSet` hides this control
-// otherwise, which is what keeps "mandatory" true on the first pass.
-$("pin-set-cancel").addEventListener("click", () => {
+// ⚠️ `showPinSet` hides this control where there is no way back, which is what keeps
+// "mandatory" true on the first pass.
+function leavePinSet() {
   pinAfter = null;
-  void backToStart();
-});
+  return pinBack?.();
+}
+$("pin-set-cancel").addEventListener("click", () => void leavePinSet());
 
 // The list screen's control. It changes a PIN and deletes nothing, which is why it sits
 // with the lock rather than with the two endings under it.
@@ -6158,7 +6211,8 @@ const openPanic = () => {
 
 $("go-panic").addEventListener("click", openPanic);
 $("go-panic-home").addEventListener("click", openPanic);
-$("panic-back").addEventListener("click", () => (session?.mode === "kept" ? only("home") : showGate()));
+const leavePanic = () => (session?.mode === "kept" ? only("home") : showGate());
+$("panic-back").addEventListener("click", leavePanic);
 
 $("panic-go").addEventListener("click", async () => {
   const typed = $("panic-phrase").value;

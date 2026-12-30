@@ -22,7 +22,7 @@ section("the Finnish front page is the app, line for line, below its head");
   equal("as many lines", fi.length, en.length);
   check(
     "only the lines a reader without scripts needs in Finnish differ",
-    differing.length === 12 && differing.every(([a]) => /<title>|name="description"|rel="canonical"|og:(url|title|description)|id="go-how"/.test(a) || noscript.includes(a)),
+    differing.length === 13 && differing.every(([a]) => /<title>|name="description"|rel="canonical"|og:(url|title|description)|id="(go-how|bar-home)"/.test(a) || noscript.includes(a)),
     `${differing.length} lines`
   );
 }

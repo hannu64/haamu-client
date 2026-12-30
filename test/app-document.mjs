@@ -366,6 +366,30 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
     "menu-create returns early on a gated screen"
   );
 
+  /* The name in the bar leads to the first view (30.12.2026). It is a third door in the bar,
+   * so it has to know every screen, and it must be shut where the other two are.
+   */
+  {
+    const table = appCode.match(/const BRAND_LEADS = \{([^]*?)\n\};/)[1];
+    const leads = new Map([...table.matchAll(/^  "?([a-z-]+)"?: (.*)$/gm)].map((m) => [m[1], m[2]]));
+    const screens = [...appCode.match(/const SCREENS = \[([^]*?)\n\];/)[1].matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
+    equal("the name in the bar says for every screen where it leads", [...leads.keys()].sort().join(), [...screens].sort().join());
+    for (const id of ["covered", "working", "progress", "verify", "duplicate", "dormant"])
+      check(`⛔ and on #${id} it leads nowhere`, /^null,/.test(leads.get(id) ?? ""), leads.get(id));
+    check(
+      "⛔⛔ and on the PIN screen it leads only where the screen itself offers a way back",
+      /const brandLeads = \(id\) => \(id === "pin-set" && !pinBack \? null : BRAND_LEADS\[id\]\);/.test(appCode) &&
+        /show\("pin-set-cancel", Boolean\(pinBack\)\);/.test(appCode) &&
+        /pinBack = isGhost\(\) && !\(await session\.ghost\.channel\(\)\) \? leaveGhost : null;/.test(appCode),
+      "with a PIN: back to the list; in a Ghost session with no chat: back to the start; else none"
+    );
+    check(
+      "⛔ and a plain press never loads the page again, which would lose an invite link or an open KEY",
+      /\$\("bar-home"\)\.addEventListener\("click", \(e\) => \{[^}]*e\.preventDefault\(\);/.test(appCode),
+      "bar-home prevents the navigation"
+    );
+  }
+
   /* ============================== §4.3's cover, raised on demand (Hannu, 2026-09-07)
    *
    * *"Should there be a button that makes the PIN cover active immediately so that the
