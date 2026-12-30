@@ -6,9 +6,21 @@
     <meta name="referrer" content="no-referrer" />
     <title>haamu: a private chat with one friend</title>
     <meta name="description" content="Send a link and start chatting. No account, no phone number, no email, nothing to install." />
-    <!-- Suppresses the favicon request outright. A 404 in the console of a
-         security product is noise that hides the errors that matter. -->
-    <link rel="icon" href="data:," />
+    <link rel="canonical" href="https://haamu.app/" />
+    <link rel="alternate" hreflang="en" href="https://haamu.app/" />
+    <link rel="alternate" hreflang="fi" href="https://haamu.app/fi" />
+    <link rel="alternate" hreflang="x-default" href="https://haamu.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="haamu" />
+    <meta property="og:url" content="https://haamu.app/" />
+    <meta property="og:title" content="haamu: a private chat with one friend" />
+    <meta property="og:description" content="Send a link and start chatting. No account, no phone number, no email, nothing to install." />
+    <meta property="og:image" content="https://haamu.app/app/preview.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/app/icon.png" />
+    <link rel="apple-touch-icon" href="/app/icon.png" />
+    <!-- The lines above are for search engines and link previews, which may not run the app.
+         `pages/build.mjs` makes the Finnish copy of this file (`fi.html`) by swapping them, the
+         `noscript` block and the address of `#go-how`, and nothing else. -->
     <!--
       ROADMAP step 8 — the interface. This replaced `client/demo/`, which was a
       harness, and the replacement is deliberate rather than tidying: the browser
@@ -272,6 +284,19 @@
            a flow, and a person must not have to navigate to find them. -->
       <div id="notices"></div>
 
+      <!-- For a browser with JavaScript turned off, which used to show an empty page, and for the
+           readers named in the head. Everybody else never sees it. `test/copy.mjs` holds these to
+           `ui/copy.js`. -->
+      <noscript>
+        <section class="panel">
+          <h2>Send a link. Start chatting.</h2>
+          <p class="lead">A private chat with one friend. No account, no phone number, no email, nothing to install.</p>
+          <p>Only you and your friend can read the messages. The messages auto-delete after 1 day.</p>
+          <p>haamu needs JavaScript, and it is turned off in this browser.</p>
+          <p><a class="linkish" href="/how">How haamu works</a></p>
+        </section>
+      </noscript>
+
       <!--
         D-203, THE FRONT PAGE. One thing to press, and it is what the person came for. What
         haamu IS stands one tap away on `#how`; how the chat is kept is asked on `#keep`,
@@ -312,7 +337,7 @@
         </div>
         <p class="note" id="gate-promise"></p>
         <div class="footlinks">
-          <button id="go-how" class="linkish"></button>
+          <a id="go-how" class="linkish" href="/how"></a>
           <button id="go-ghost" class="linkish"></button>
           <button id="go-panic" class="linkish quiet"></button>
         </div>

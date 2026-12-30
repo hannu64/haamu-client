@@ -1,0 +1,54 @@
+/* The pages that are read and not used: `how.html` and `how.fi.html`.
+ *
+ * Its own stylesheet, because `app.css` lays out an app of exactly one window's height, and
+ * these scroll like any page. The colours are the app's, copied by hand as in `ended.css`.
+ * Dark unless somebody chose light (D-203); `theme-boot.js` stamps the choice.
+ */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111b21; --bar: #202c33; --card: #182329; --fg: #e9edef; --muted: #9aa8b1; --line: #2f3b43;
+  --accent: #00a884; --on-accent: #0b141a; --ghost: #e9edef; --ghost-line: #e9edef; --ghost-ink: #111b21;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff; --bar: #f0f2f5; --card: #f7f8fa; --fg: #111b21; --muted: #566670; --line: #d1d7db;
+  --accent: #008069; --on-accent: #ffffff; --ghost: #e7f8f3; --ghost-line: #008069; --ghost-ink: #111b21;
+}
+/* No attribute means "System default" (`theme-boot.js`). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #ffffff; --bar: #f0f2f5; --card: #f7f8fa; --fg: #111b21; --muted: #566670; --line: #d1d7db;
+    --accent: #008069; --on-accent: #ffffff; --ghost: #e7f8f3; --ghost-line: #008069; --ghost-ink: #111b21;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+header { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.4rem 1rem; background: var(--bar); border-bottom: 1px solid var(--line); }
+.wordmark { color: var(--fg); font-size: 1.25rem; font-weight: 600; text-decoration: none; padding: 0.5rem 0; }
+.gloss { color: var(--muted); font-size: 0.82rem; }
+.lang { margin-left: auto; padding: 0.6rem 0; white-space: nowrap; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.6rem 1.1rem 2rem; }
+h1 { font-size: 1.9rem; line-height: 1.18; font-weight: 650; margin: 0 0 1rem; text-wrap: balance; }
+h2 { font-size: 1.35rem; line-height: 1.25; margin: 2.4rem 0 0.8rem; text-wrap: balance; }
+h3 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+p { margin: 0 0 0.8rem; text-wrap: pretty; }
+.lead { font-size: 1.15rem; }
+ol, ul { margin: 0 0 1rem; padding-left: 1.4rem; }
+li { margin-bottom: 0.6rem; padding-left: 0.2rem; }
+li::marker { color: var(--accent); font-weight: 600; }
+.go { display: inline-block; margin: 0.6rem 0; padding: 0.8rem 1.6rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.card { margin: 0 0 1rem; padding: 1rem 1.1rem 0.4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.key { padding: 0.7rem 0.9rem; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font: 600 1rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: break-word; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 1.8rem; }
+summary { padding: 0.85rem 0; font-weight: 600; cursor: pointer; }
+footer { padding: 1.2rem 1.1rem 2rem; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font-size: 0.95rem; }
+.ghostart { display: block; width: 8.25rem; height: 6rem; margin: 0 0 1.2rem; }
+.sheet { fill: var(--ghost); stroke: var(--ghost-line); stroke-width: 2; stroke-linejoin: round; }
+.ink { fill: var(--ghost-ink); }
+.smile { fill: none; stroke: var(--ghost-ink); stroke-width: 2.6; stroke-linecap: round; }
+.bubble { fill: var(--accent); }
+.dot { fill: var(--on-accent); }

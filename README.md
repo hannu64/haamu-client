@@ -132,6 +132,8 @@ curve/          §0.2's X25519/Ed25519 fallback, a third one — its own README.
                 fetched by browsers that have no WebCrypto alternative
 app/            the interface (step 8), plus §7.8's landing page (`ended.html`),
                 which is deliberately inert: no database, no key, no request
+pages/          the sentences of the "How haamu works" page (`/how`, `/fi/how`) and the
+                script that writes it, the Finnish copy of `index.html` and the sitemap
 test/           the suites below, plus the end-to-end ones
 ```
 

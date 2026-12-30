@@ -498,6 +498,7 @@ export const FI = {
   "start.go": "Aloita yksityinen keskustelu",
   "start.withKey": "Avaa AVAIMELLANI",
   "start.promise": "Vain sinä ja ystäväsi voitte lukea viestit. Viestit poistuvat itsestään 24 h kuluttua.",
+  "start.noScript": "haamu tarvitsee JavaScriptin, ja se on poissa käytöstä tässä selaimessa.",
   "invited.title": "Sinut on kutsuttu yksityiseen keskusteluun",
   "invited.lead": "Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
   "invited.go": "Liity keskusteluun",

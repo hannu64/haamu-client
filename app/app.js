@@ -966,6 +966,7 @@ function showGate() {
   text("go-start", words.go);
   text("go-enter", words.withKey);
   text("go-how", arrived ? copy.invited.what : copy.product.title);
+  $("go-how").href = document.documentElement.lang === "fi" ? "/fi/how" : "/how";
   text("go-ghost", arrived ? copy.invited.ghost : copy.ghost.title);
   // ⚠️ A person holding an invitation has one thing to do here. Pasting another one, or
   // deleting everything, is on the front page a tap on the address away.
@@ -999,7 +1000,13 @@ function showKeep() {
 
 $("go-start").addEventListener("click", () => showKeep());
 $("keep-back").addEventListener("click", () => showGate());
-$("go-how").addEventListener("click", () => only("how"));
+// A link with an address of its own (`/how`), so that a search engine can follow it. Here a plain
+// press opens the app's own screen instead: leaving the page would lose an invite link on the way.
+$("go-how").addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  only("how");
+});
 $("how-back").addEventListener("click", () => showGate());
 
 $("back-gate").addEventListener("click", () => showGate());

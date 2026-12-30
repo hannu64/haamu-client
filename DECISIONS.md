@@ -5546,6 +5546,38 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-206. haamu can be found: "How haamu works" has an address of its own
+
+**2026-12-30, Hannu approved all 44 sentences, English and Finnish, from a numbered sheet.** His
+one condition for everything that follows: *"We just have to keep the usage very simple."*
+
+**What was measured first.** Google runs the app, so it could already read the front page and the
+Finnish title at `/fi`. It got the English description there, no link to follow from any page, and
+no address for the explanation, which was a hidden screen of the front page. A reader that runs no
+scripts (the previews that chat apps make of a link, most AI assistants) got a page with no
+sentence in it, and English at `/fi`.
+
+**What was decided:**
+
+- **`/how` and `/fi/how` are plain pages.** They hold no key, open no storage except the theme
+  choice, and make no request. Their sentences are in `client/pages/how.mjs`; `pages/build.mjs`
+  writes the files, and `test/pages.mjs` fails while a written file differs or a claim is one that
+  the app may not make.
+- **`/fi` has a file of its own**, generated: `index.html` with a Finnish head. The app in it is the
+  same line for line, which the suite compares, so the published source is still what runs.
+- **The app keeps its own short screen.** "How haamu works" on the front page became a real link,
+  because a search engine follows links and not buttons, and a plain press still opens the screen:
+  leaving the page would lose an invite link on the way.
+- **The price is a public promise: text messages will always be free**, with no ads and no trackers.
+  Hannu, 2026-12-30: small pictures and small files too, if haamu ever gets them; only something
+  large may one day need an inexpensive membership. The page names only what exists.
+- **The ghost is haamu's icon** and the picture in link previews. There was no icon at all.
+- **A browser with JavaScript turned off is told so**, where it used to show an empty page.
+
+**What the page says about the server's view of an IP address** ("does not write it into its
+database or its logs") was measured on the box the same day: no line with a client address in the
+logs of the proxy or of `lpmd` (§3.2.1 of ARCHITECTURE.md is the reason).
+
 ### D-205. ⭐⭐⭐ A request that the person stopped is not a lost network
 
 **2026-12-27, found on the live site minutes after D-203 went out.** The check that presses Cancel

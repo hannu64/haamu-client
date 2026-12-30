@@ -221,6 +221,10 @@ echo "=== qr.mjs — §2.1.2's symbol, where a wrong number cannot be seen ==="
 node test/qr.mjs
 
 echo
+echo "=== pages.mjs — the pages for people who have not opened haamu yet ==="
+node test/pages.mjs
+
+echo
 echo "=== vectors.mjs — the frozen protocol vectors ==="
 node test/vectors.mjs
 

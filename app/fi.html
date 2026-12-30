@@ -1,0 +1,1394 @@
+<!doctype html>
+<!-- GENERATED FILE: do not edit by hand. It is index.html with a Finnish head. -->
+<html lang="fi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>haamu: yksityinen keskustelu yhden ystävän kanssa</title>
+    <meta name="description" content="Lähetä linkki ja ala jutella. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa." />
+    <link rel="canonical" href="https://haamu.app/fi" />
+    <link rel="alternate" hreflang="en" href="https://haamu.app/" />
+    <link rel="alternate" hreflang="fi" href="https://haamu.app/fi" />
+    <link rel="alternate" hreflang="x-default" href="https://haamu.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="haamu" />
+    <meta property="og:url" content="https://haamu.app/fi" />
+    <meta property="og:title" content="haamu: yksityinen keskustelu yhden ystävän kanssa" />
+    <meta property="og:description" content="Lähetä linkki ja ala jutella. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa." />
+    <meta property="og:image" content="https://haamu.app/app/preview.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/app/icon.png" />
+    <link rel="apple-touch-icon" href="/app/icon.png" />
+    <!-- The lines above are for search engines and link previews, which may not run the app.
+         `pages/build.mjs` makes the Finnish copy of this file (`fi.html`) by swapping them, the
+         `noscript` block and the address of `#go-how`, and nothing else. -->
+    <!--
+      ROADMAP step 8 — the interface. This replaced `client/demo/`, which was a
+      harness, and the replacement is deliberate rather than tidying: the browser
+      tests drove the harness, so every one of them proved something about a page
+      nobody would ever ship. `feedback_verify_before_claiming` is the same lesson
+      from another project — the artefact you test must be the artefact that runs.
+
+      ⭐ THIS IS NOW EXACTLY HOW IT IS SERVED, and that sentence is the point of
+      the change made on 2026-08-12. This comment used to say the opposite — that
+      §6's headers came from Caddy in production while the Go path set none of
+      them — and BOTH HALVES WERE WRONG. Caddy sets no security headers for
+      anything on that box (privsend sets its own, in Go, which is what the
+      sentence cited as precedent), and a production path that sets them did not
+      exist. So §6's header block had never been applied to a single response in
+      the life of this project, and this page quietly grew into a shape it
+      forbids: an inline `<style>` block and 24 `style="…"` attributes, all of
+      them blocked by `style-src 'self'`.
+
+      ⚠️ The fix is not "remember to set the headers". `lpmd` now serves this page
+      with §6's headers IN DEVELOPMENT TOO, so there is one path instead of two
+      and the next drift of this kind fails in front of whoever caused it. The
+      reason this went unnoticed for ten build steps is precisely that the
+      development path was exempt.
+
+      ⚠️⚠️ AND NOW THE SECOND RULE ABOUT THIS FILE, WHICH IS 2026-08-13's (D-083,
+      and `test/copy.mjs`'s new section). **NO SENTENCE THE PRODUCT SAYS TO A
+      PERSON MAY BE WRITTEN HERE.** Eighteen of them were, from step 8 onwards,
+      and when the first user outside this project spent an evening with the live
+      site, **every single "this reads badly / I do not understand this / that is
+      the wrong word" complaint pointed at one of those eighteen.** The strings
+      inside `ui/copy.js` drew a different and milder complaint — *true, but it
+      does not tell me enough.*
+
+      ➡️ A central copy file is not a filing convention, it is a review gate, and
+      nothing failed when eighteen sentences walked past it. So the gate is now
+      **enforced**: `test/copy.mjs` reads this file, extracts every text node and
+      every `placeholder`, and fails on anything that `ui/copy.js` did not
+      produce. The one exception is the masthead below, which the same suite
+      checks against `copy.product` rather than allowing.
+    -->
+    <link rel="stylesheet" href="/app/app.css" />
+    <!--
+      D-139. ⚠️⚠️ IN `<head>`, BEFORE THE STYLESHEET HAS ANYTHING TO PAINT, AND
+      DELIBERATELY NOT A MODULE. It stamps the stored theme choice on the root
+      element; if that ran from `app/app.js` — deferred, at the end of `<body>` —
+      the browser would have already painted in the theme the PHONE asked for, and
+      somebody who chose dark on a light phone would watch a white flash on every
+      load. `type="module"` is deferred by definition, so it cannot be one, and an
+      inline script is forbidden by §6's `script-src 'self'` and by
+      `TestShippedHTMLSatisfiesItsOwnCSP`. An external classic script is what is
+      left, and it is four lines long for a reason — this one blocks rendering.
+    -->
+    <script src="/app/theme-boot.js"></script>
+    <!--
+      D-154/D-159, and it is here for `theme-boot.js`'s reason with one difference
+      worth stating rather than leaving to be inferred. That one prevents a flash of
+      the wrong COLOURS. This one prevents a flash of one SENTENCE: `app.css` drops
+      the masthead gloss — *haamu is Finnish for ghost* — on `html[lang="fi"]`, and
+      an attribute stamped after the first paint would show it and then take it away.
+
+      ⚠️ It also sets what a screen reader picks its voice from and what a browser
+      reads before offering to translate the page, and both are consulted early.
+
+      ⚠️⚠️ NOT `type="module"`, for the same reason as the line above: a module is
+      deferred by definition, and deferred is the whole fault. `test/lang.mjs` asserts
+      both this tag's shape and that it is inside `<head>`.
+    -->
+    <script src="/app/lang-boot.js"></script>
+  </head>
+  <body>
+    <main>
+      <!--
+        D-001 and D-083. `lpm` is the PROTOCOL namespace token: it is in every
+        HKDF `info` string on every device, it is permanent, and it names the
+        construction. It stood here as an `<h1>` for five build steps — the
+        placeholder becoming the name by accident, which is the drift D-012
+        predicted in those words. The product is `haamu`.
+
+        ⚠️ It is static text rather than filled at boot, because it is the one
+        thing that should still be on screen if the module fails to load. The
+        suite checks it equals `copy.product.name` / `copy.product.gloss`.
+      -->
+      <!--
+        D-139's app bar. TWO BLOCKS, ONE OF WHICH IS ON SHOW AT A TIME.
+
+        ⚠️⚠️ THE WORDMARK BLOCK IS STATIC AND MUST STAY STATIC — the comment above
+        is the reason, and `test/copy.mjs` asserts these two exact elements exist
+        IN THIS FILE. A bar whose title were filled from `copy.js` at boot would
+        satisfy neither, so the conversation gets a SECOND block beside this one
+        and `barMode()` swaps which is shown. It never rewrites either.
+
+        ⚠️ The three controls carry no letters, which is what keeps them out of the
+        copy gate's way: `visibleText()` in `test/copy.mjs` filters on `/[A-Za-z]/`,
+        so a glyph is not a sentence to it. Their accessible names ARE sentences and
+        do come from `copy.js`, set as `aria-label` at boot.
+      -->
+      <div class="appbar">
+        <!--
+          ⚠️⚠️ D-191: THIS WAS THE TEXT GLYPH `←` AND THREE TESTERS COULD NOT SEE IT.
+          One of them described it exactly: *"it looks like a narrow line"*. That is
+          what U+2190 IS in a system UI font — a hairline stroke with a small head,
+          sized by `font-size` and thickened by nothing, because a symbol has no bold
+          face to switch to. So the fix could not come from the type scale, and every
+          adjustment available to a text glyph had already been spent.
+
+          ⚠️ IT IS DRAWN, NOT LETTERED, SO THE COPY GATE IS UNAFFECTED. `visibleText()`
+          in `test/copy.mjs` matches text nodes carrying `[A-Za-z]`; path data lives in
+          an attribute and this element still has no text of its own. Its accessible
+          name is still `copy.menu.back` set as `aria-label` at boot, exactly as before
+          — `aria-hidden` on the shape is what keeps the two from being read twice.
+        -->
+        <button id="bar-back" class="iconbtn hidden">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 12H5m0 0 7-7m-7 7 7 7" />
+          </svg>
+        </button>
+        <div id="bar-chat" class="barchat hidden">
+          <div class="who">
+            <h2 id="chat-name" class="m0"></h2>
+            <span id="live" class="live connecting"></span>
+          </div>
+        </div>
+        <header class="masthead" id="bar-brand">
+          <h1 class="wordmark">haamu</h1>
+          <p class="gloss">haamu is Finnish for ghost</p>
+        </header>
+        <!--
+          D-203. Hannu, who has used every build: he asked for a dark theme that had been
+          in the ⋮ menu since D-139. A setting nobody finds is not a setting, so the switch
+          stands in the bar. One of the two shapes is on show, and `markTheme()` says which.
+        -->
+        <button id="bar-theme" class="iconbtn">
+          <svg id="theme-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.2" />
+            <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" />
+          </svg>
+          <svg id="theme-moon" class="hidden" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z" />
+          </svg>
+        </button>
+        <button id="bar-menu" class="iconbtn" aria-haspopup="true" aria-expanded="false">⋮</button>
+        <!--
+          §7.6's Ghost mode leaves nothing behind, so it never WRITES a theme
+          preference — see `ui/theme.js`. The menu still opens there: reading a
+          choice somebody already made costs nothing, and hiding the control would
+          be a second, unexplained difference between the two modes.
+        -->
+        <div id="menu" class="menu hidden" role="menu">
+          <!--
+            ⚠️⚠️ THESE FOUR MOVED HERE FROM UNDER THE COMPOSER, AND THE MEASUREMENT
+            IS WHY. With them below it, the composer's bottom edge sat at 627px of an
+            880px window: a quarter of the conversation screen spent on three
+            controls and a paragraph, and the one control a person uses constantly
+            pushed up out of the thumb's reach. WhatsApp puts exactly these in the
+            bar's overflow menu and leaves the composer on the floor of the screen.
+
+            ⚠️ `#back-home` STAYS EVEN THOUGH THE BAR HAS AN ARROW. It is hidden in
+            Ghost mode by `show("back-home", !isGhost())` — §7.6 has no list to go
+            back to — and that is a rule about a mode, not about a widget. Deleting
+            the button would move the rule onto the arrow, silently, in a design pass.
+          -->
+          <!--
+            ⚠️⚠️ ROUND 19. Hannu — who has used every build of this app — *"searched
+            for it a long time"* for the ＋. A floating button is discoverable to
+            somebody who already expects floating buttons; the person who has learned
+            this product's own list of links is not that person.
+
+            ⚠️ SO THIS IS A SECOND DOOR, NOT A REPLACEMENT. WhatsApp itself puts New
+            group and New broadcast in exactly this menu, and the two naming the SAME
+            act is the point rather than a duplication to tidy up later.
+
+            ⚠️ D-192 ANSWERED ROUND 19'S COMPLAINT AT THE SOURCE and this door stays
+            anyway. The ＋ is no longer floating or wordless — it is a labelled button
+            at the top of the list — so the argument above is now about a control that
+            no longer exists in that form. The entry is kept because a person who has
+            learned to look in this menu must keep finding it here, which is the same
+            reason it was added.
+          -->
+          <!--
+            §4.3's cover, raised on demand. Hannu, after testing the built tier:
+            *"Should there be a button that makes the PIN cover active immediately so
+            that the user does not have to wait but the page immediately asks for the
+            PIN to show content."*
+
+            ⚠️⚠️ IT IS FIRST IN THE MENU AND THAT IS THE POINT OF IT. The moment this
+            control is wanted is the moment somebody walks up to a person who is reading
+            — so every row it sits below is a row that has to be scanned past while the
+            thing being hidden is on the screen. It is also the only entry here that
+            appears on BOTH the list and the conversation, because a cover reached by
+            first leaving the conversation is a cover that shows the conversation on the
+            way to itself.
+
+            ⚠️ ITS OWN GROUP RATHER THAN A ROW IN `#menu-home`. That group is withheld on
+            the gated screens and shown only off the conversation; this one is shown on
+            the conversation and needs a PIN to exist. Two rules, two groups — the same
+            reason `#menu-chat` is not a subset of `#menu-home`.
+          -->
+          <div id="menu-cover" class="menu-group hidden">
+            <button id="cover-now" class="secondary edged"></button>
+          </div>
+          <div id="menu-home" class="menu-group hidden">
+            <button id="menu-create" class="secondary edged"></button>
+          </div>
+          <div id="menu-chat" class="menu-group hidden">
+            <button id="back-home" class="secondary edged"></button>
+            <button id="rename" class="secondary"></button>
+            <button id="delete" class="danger"></button>
+            <!-- Ghost mode has no list to delete from, so deleting this conversation
+                 and ending the session are one act and there is one button. -->
+            <button id="ghost-end" class="danger hidden"></button>
+          </div>
+          <p class="menu-label" id="menu-theme-label"></p>
+          <button id="theme-system" role="menuitemradio" aria-checked="false"></button>
+          <button id="theme-light" role="menuitemradio" aria-checked="false"></button>
+          <button id="theme-dark" role="menuitemradio" aria-checked="false"></button>
+          <!--
+            D-159's language control, beside the colours because it is the same kind
+            of thing: a preference about the interface, not a step in anything.
+
+            ⚠️⚠️ IT IS A GROUP THAT COMES AND GOES, AND THAT IS NOT A TIDINESS CHOICE.
+            Changing language means REDRAWING WHATEVER IS ON SCREEN, and `RERENDER` in
+            `app.js` says for each screen how that is done — or that it cannot be done
+            safely there, which is true of every screen with something in flight: a
+            pairing halfway through, a phrase being confirmed, a link being typed. On
+            those, `only()` hides this group rather than offering a control that would
+            leave half the page in the old language. The table is exhaustive over
+            `SCREENS` and `test/lang.mjs` fails if a screen is ever added without an
+            answer, so this cannot rot into a silent blank spot.
+
+            ⚠️ The two options are NOT translated — each language is named in itself.
+            See `copy.menu.english`. They are also the reason this group is `hidden`
+            in the markup: `only()` decides, and a group that started visible would
+            flash on the gate before the first `only()` call reached it.
+
+            ⚠️ DELIBERATELY NOT `class="menu-group"`. That class carries a behaviour —
+            `$("menu")`'s listener closes the menu when anything inside one is pressed
+            — and it is right for items that navigate and wrong here for the theme
+            buttons' reason: the menu has to stay open so the tick can be seen to move,
+            and here so that the person watches the menu itself change language.
+          -->
+          <div id="menu-lang" class="hidden">
+            <p class="menu-label" id="menu-lang-label"></p>
+            <button id="lang-en" role="menuitemradio" aria-checked="false"></button>
+            <button id="lang-fi" role="menuitemradio" aria-checked="false"></button>
+          </div>
+        </div>
+      </div>
+
+      <!--
+        ⚠️ EVERYTHING BELOW SCROLLS AND THE BAR ABOVE DOES NOT, which is the whole
+        reason this wrapper exists. `only()`'s note about two scrolls — the log box,
+        and the page the log box sits in — described the OLD layout, where the
+        composer was part of the document and left the screen as the conversation
+        grew. Here the app is exactly the height of the window and this is the only
+        scroller, so there is one scroll to get right instead of two.
+      -->
+      <div class="screens" id="screens">
+
+      <!-- Notices sit above whatever screen is showing: §7.3.1a's quarantine and
+           §7.3.2's freshness are things that happened to this device, not steps in
+           a flow, and a person must not have to navigate to find them. -->
+      <div id="notices"></div>
+
+      <!-- For a browser with JavaScript turned off, which used to show an empty page, and for the
+           readers named in the head. Everybody else never sees it. `test/copy.mjs` holds these to
+           `ui/copy.js`. -->
+      <noscript>
+        <section class="panel">
+          <h2>Lähetä linkki. Ala jutella.</h2>
+          <p class="lead">Yksityinen keskustelu yhden ystävän kanssa. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.</p>
+          <p>Vain sinä ja ystäväsi voitte lukea viestit. Viestit poistuvat itsestään 24 h kuluttua.</p>
+          <p>haamu tarvitsee JavaScriptin, ja se on poissa käytöstä tässä selaimessa.</p>
+          <p><a class="linkish" href="/fi/how">Miten haamu toimii</a></p>
+        </section>
+      </noscript>
+
+      <!--
+        D-203, THE FRONT PAGE. One thing to press, and it is what the person came for. What
+        haamu IS stands one tap away on `#how`; how the chat is kept is asked on `#keep`,
+        after somebody has said they want one. The sentences are Hannu's, from the drawings
+        of 27.12.2026.
+
+        ⚠️ IT IS ALSO THE PAGE A FRIEND LANDS ON WITH A LINK, in other words and with fewer
+        doors: `showGate()` dresses it from `copy.start` or `copy.invited`.
+
+        ⚠️⚠️ `#gate-quick-row` STAYS FIRST (PROTOCOL §7.5.3, D-200). It is painted only when
+        this browser holds an unlock record, so the one person who sees it has used haamu
+        here and wants the chats, not an introduction. `.choices` is what colours the label.
+
+        ⭐⭐ §7.3.1a REQUIRES THE PANIC ACTION TO BE REACHABLE FROM A DEVICE NEVER USED
+        BEFORE, WITH THE KEY ALONE, so `#go-panic` is here and not only in an open session.
+        A plain quiet link: whoever reaches for it is not in a state to be shouted at.
+      -->
+      <section id="gate" aria-labelledby="gate-title" class="panel tall hidden">
+        <div class="choices hidden" id="gate-quick-row">
+          <button id="gate-quick-go" class="choice"></button>
+        </div>
+        <svg class="ghostart" viewBox="0 0 132 96" aria-hidden="true" focusable="false">
+          <path class="sheet" d="M6 90V42a30 30 0 0 1 60 0v48l-10-8-10 8-10-8-10 8-10-8z" />
+          <ellipse class="ink" cx="28" cy="42" rx="3.6" ry="5" />
+          <ellipse class="ink" cx="46" cy="42" rx="3.6" ry="5" />
+          <path class="smile" d="M30 55q7 6 14 0" />
+          <path class="bubble" d="M84 8h34a10 10 0 0 1 10 10v14a10 10 0 0 1-10 10H88l-12 9 1-14a10 10 0 0 1-3-7V18A10 10 0 0 1 84 8z" />
+          <circle class="dot" cx="90" cy="25" r="3.4" />
+          <circle class="dot" cx="101" cy="25" r="3.4" />
+          <circle class="dot" cx="112" cy="25" r="3.4" />
+        </svg>
+        <h2 id="gate-title"></h2>
+        <p id="gate-lead" class="lead"></p>
+        <div class="bigrow">
+          <button id="go-start"></button>
+          <button id="go-paste" class="secondary"></button>
+          <button id="go-enter" class="secondary"></button>
+        </div>
+        <p class="note" id="gate-promise"></p>
+        <div class="footlinks">
+          <a id="go-how" class="linkish" href="/fi/how"></a>
+          <button id="go-ghost" class="linkish"></button>
+          <button id="go-panic" class="linkish quiet"></button>
+        </div>
+      </section>
+
+      <!--
+        D-203. ⚠️ §7.2 REQUIRES "SET UP" AND "TYPE THE ONE I HAVE" TO BE TWO DIFFERENT
+        INTENTIONS. A mistyped KEY yields a different `K_master`, a different roster and a
+        404, the SAME response as genuine first use; a client that resolved that by creating
+        would leave the person with an empty app and no way to tell which happened.
+
+        ⚠️ GHOST MODE IS A CARD HERE AND D-016b HAD IT AS A PLAIN LINK. What D-016b guards
+        against is a beginner losing everything without having been told, so the card says
+        the loss itself, and the KEY stands first.
+      -->
+      <section id="keep" aria-labelledby="keep-title" class="panel tall hidden">
+        <h2 id="keep-title"></h2>
+        <div class="choices">
+          <button id="go-setup" class="choice card">
+            <span class="cardhead" id="keep-key"></span>
+            <span id="keep-key-what"></span>
+          </button>
+          <button id="keep-tab-go" class="choice other card">
+            <span class="cardhead" id="keep-tab"></span>
+            <span id="keep-tab-what"></span>
+          </button>
+        </div>
+        <p class="m0"><button id="keep-have" class="linkish"></button></p>
+        <div class="footrow">
+          <button id="keep-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        D-203. Everything the front page used to say before anybody could press anything
+        (D-083's four paragraphs), and what the server can see. The sentences are the ruled
+        ones, moved and not rewritten.
+      -->
+      <section id="how" aria-labelledby="how-title" class="panel hidden">
+        <h2 id="how-title"></h2>
+        <div id="how-what"></div>
+        <div class="note sep" id="how-server-read"></div>
+        <p class="note" id="how-server-gone"></p>
+        <div class="note" id="how-server-meta"></div>
+        <p class="note sep"><strong id="how-ghost-title"></strong></p>
+        <p class="note" id="how-ghost"></p>
+        <div class="row mt">
+          <button id="how-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="setup" aria-labelledby="setup-title" class="panel hidden">
+        <h2 id="setup-title"></h2>
+        <p id="setup-choose" class="lead"></p>
+        <div class="candidates" id="candidates"></div>
+        <!--
+          ⭐⭐⭐⭐ D-202 — THE STATE THIS BLOCK EXISTS FOR IS A SCREEN WITH NOTHING ON IT.
+          §7.4 requires the regeneration count to survive a reload of the setup flow;
+          the six candidates must NOT survive it, because storing them would write a
+          KEY to this disk in clear. So a reload after the tenth set comes back to a
+          cap with nothing under it, and until 2026-09-15 that screen offered three
+          controls that all did nothing and said nothing at all about why.
+
+          ⚠️ IT REPLACES THE OTHER TWO ROWS RATHER THAN JOINING THEM. A person here has
+          no choice to make and no set to ask for, and four dead controls beside one
+          live one is a worse screen than one live one.
+        -->
+        <div class="hidden" id="cap-gone-row">
+          <p id="cap-gone" class="lead"></p>
+          <div class="choices">
+            <button id="cap-gone-go" class="secondary"></button>
+          </div>
+        </div>
+        <div class="row" id="setup-actions">
+          <button id="chosen"></button>
+          <button id="regen" class="secondary"></button>
+        </div>
+        <p class="note mt" id="setup-foot">
+          <button id="longer" class="linkish"></button>
+          <span id="sets"></span>
+        </p>
+      </section>
+
+      <!--
+        ⚠️⚠️ THIS PANEL IS NEW AND IT IS D-084 — A SECURITY DEFECT THE FIRST USER
+        FOUND FROM A BUTTON LABEL. Until 2026-08-13 the chosen phrase was rendered
+        on the SAME panel as the retype field, immediately above the sentence
+        "typing it back is the only evidence that a copy of it exists outside this
+        browser tab." It is not: it could be read off the screen a word at a time,
+        or selected and copied in one click, because `.phrase` sets
+        `user-select: all`. §7.4's whole purpose for the step was defeated by the
+        layout while every line of code implementing it was correct.
+
+        ➡️ **A test of knowledge must not be conducted with the answer visible.**
+        Writing it down is one screen; typing it back is another; and both routes
+        back here clear the field, so looking again costs the test again.
+      -->
+      <section id="write" aria-labelledby="write-title" class="panel hidden">
+        <h2 id="write-title"></h2>
+        <p id="write-down" class="lead"></p>
+        <div class="phrase" id="chosen-phrase"></div>
+        <p class="note mt" id="write-nobody"></p>
+        <div class="row mt-s">
+          <button id="written"></button>
+          <button id="write-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="confirm" aria-labelledby="confirm-title" class="panel hidden">
+        <h2 id="confirm-title"></h2>
+        <!--
+          Round 6 (D-110). `<p class="note" id="confirm-hidden">` stood under this
+          and is gone: three sentences explaining why the KEY is off the screen, on
+          a screen with one field waiting for an answer. The explanation moved to
+          `terms.retype`, reachable from the marked words in `confirm-ask` itself —
+          which is a <div> rather than a <p> because it can now grow a panel.
+        -->
+        <div id="confirm-ask" class="lead"></div>
+        <input id="retype" class="field" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" />
+        <p class="note" id="retype-note"></p>
+        <div class="row mt-s">
+          <button id="confirmed"></button>
+          <button id="show-phrase" class="secondary"></button>
+          <button id="back-setup" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="pasted" aria-labelledby="pasted-title" class="panel hidden">
+        <h2 id="pasted-title"></h2>
+        <p id="pasted-body"></p>
+        <p class="mt"><button id="pasted-ok"></button></p>
+      </section>
+
+      <!--
+        §2.1's link, pasted instead of navigated to — feedback 7 and 11.
+
+        ⚠️⚠️ THE BUG UNDERNEATH FEEDBACK 7 IS NOT THIS PANEL, it is that `app.js`
+        read `location.hash` once at boot. Pasting a link into the address bar of a
+        tab already on `/c` changes only the fragment, so the browser fires
+        `hashchange` and does not reload, and nothing looked. A new tab worked,
+        which is what made it read as a mystery. The listener in `app.js` is the fix.
+
+        ⭐ This panel is feedback 11 — *"no place to click to get to a neutral page"*
+        — and it turns out to be the better of the two routes for a reason nobody
+        asked about: **typing a link into the address bar puts the secret into the
+        browser's history and its omnibox suggestions**, which §2.1's
+        `history.replaceState` cannot reach. A field on the page does not.
+
+        ⚠️ It checks the origin before it parses. `parseLink` accepts any string
+        with a fragment, so a link for a different deployment would be turned into a
+        `pairing_id` and claimed against THIS server. Navigation cannot do that.
+      -->
+      <!--
+        ⚠️ ONE FIELD TAKES BOTH §2.1's LINK AND §2.2's SPOKEN CODE, and the id stays
+        `paste-link` on purpose: renaming it would touch the harness, the browser
+        checks and three call sites to describe something the user never sees. What
+        the user sees is the label, and that says both.
+
+        ⚠️ `autocapitalize="off"` matters more here than it did: a code is uppercase
+        and a phone keyboard that helpfully capitalises would be harmless (normalise
+        uppercases anyway) — but one that autocorrects a four-letter group into an
+        English word is not, which is what `spellcheck="false"` is for.
+      -->
+      <section id="paste" aria-labelledby="paste-title" class="panel hidden">
+        <h2 id="paste-title"></h2>
+        <p class="note" id="paste-what"></p>
+        <p class="note" id="paste-or-code"></p>
+        <input id="paste-link" class="field" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" />
+        <p class="note" id="paste-note"></p>
+        <div class="row mt">
+          <button id="paste-go"></button>
+          <button id="paste-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="enter" aria-labelledby="enter-title" class="panel hidden">
+        <h2 id="enter-title"></h2>
+        <p id="enter-ask" class="lead"></p>
+        <input id="phrase-in" class="field" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" />
+        <p class="note" id="enter-note"></p>
+        <div class="row mt">
+          <button id="unlock"></button>
+          <button id="back-gate" class="secondary"></button>
+        </div>
+        <!--
+          PROTOCOL §7.5. Hidden unless this browser holds an unlock record, which is
+          read from the store and never from a flag — a person who cleared their site
+          data must not be shown a control that would then fail.
+
+          ⚠️⚠️ IT IS BELOW THE KEY FIELD AND NOT ABOVE IT. The KEY is the thing that
+          always works, on every device and in every browser; this is the shortcut on
+          the one device that has been set up. A shortcut above the reliable route
+          would teach the wrong thing to anybody whose record has gone.
+        -->
+        <!--
+          ⭐⭐ D-202 — IT IS A BUTTON HERE TOO, AND HANNU IS THE EVIDENCE: asked about it
+          the day after it shipped, he could not find it. It is the same act as the
+          front page's `#gate-quick-go` and the cover's `#covered-quick`, and it was the
+          only one of the three still rendered as a line of underlined text.
+
+          ⚠️⚠️ SECONDARY, NEVER `.choice`, AND THAT IS D-201 HOLDING. The accent belongs
+          to the control the field above it feeds — here `#phrase-in` feeds `#unlock`.
+          An accent on this button is exactly the fault Hannu reported from the cover:
+          typing looks ignored, and the reader repairs it by inventing a second step.
+        -->
+        <div class="choices hidden" id="quick-row">
+          <button id="quick-go" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        D-145. ⚠️⚠️ THE BAR IS NOT DECORATION AND IT IS NOT A SPINNER. `copy.unlock`
+        carries the reason in its own comment — *"a screen that looks frozen for a
+        second is a screen people press again"* — and D-034 measured Argon2id at
+        1.17 s on a decade-old Android, on EVERY unlock while §7.5's PRF is absent.
+        This screen said "Opening — this takes a moment on purpose" and then did not
+        move. ⭐ It is animated with `transform` alone, which is the whole point:
+        this is the one screen in the product whose main thread is DELIBERATELY
+        blocked, and a transform runs on the compositor. Anything driven by script,
+        or by `width`, would stop dead at exactly the moment it is needed.
+      -->
+      <section id="working" class="panel hidden">
+        <p id="working-note" class="lead"></p>
+        <div class="working-bar" aria-hidden="true"><span></span></div>
+        <p class="note" id="working-why"></p>
+      </section>
+
+      <!--
+        D-139. The list is full-bleed and is the whole screen; everything that is
+        not a conversation sits under it in `.listrest`, which keeps its padding.
+
+        ⚠️ `#home-title` IS A QUIET LABEL RATHER THAN A PAGE HEADING, and this is
+        one of the places Hannu's *"if WA does not have something similar we can
+        improvise"* applies. WhatsApp's list screen has no heading — the bar says
+        WhatsApp and the list begins. Deleting this element would mean deleting a
+        `copy.list.title` that other things still name, so it stays as the list's
+        label: small enough not to compete with the bar, present enough to head the
+        empty state, and it is what a screen reader announces the list by.
+      -->
+      <section id="home" aria-labelledby="home-title" class="listpane hidden">
+        <h2 id="home-title" class="listlabel"></h2>
+
+        <!--
+          ⚠️⚠️ D-192: `#create` IS THE FIRST THING UNDER THE HEADING AND IT IS NO LONGER A
+          FLOATING CIRCLE. It was a 3.5rem circle in the bottom-right corner whose only
+          word was an `aria-label`, and several testers could not find how to start a
+          conversation at all — the one act this screen exists for. The note that used to
+          sit here said *"a circular button 3.5rem across cannot hold 'Start a new
+          conversation'"*, which was true and settled the question the wrong way round: it
+          treated the circle as the fixed part and the words as the impossible one.
+
+          ⚠️ AND THE FLOAT ITSELF WAS A HAZARD, MEASURED. An extended FAB was tried first
+          and `probe-forget-key` and `probe-elsewhere-return` both went red on it: at their
+          480px viewport the pill spanned x=202..464 while `#end-here` centres at 240, so a
+          click aimed at *"Forget your KEY here"* landed on the pill instead. The circle had
+          been narrow enough to miss a full-width button's centre and a labelled pill is
+          not — ⛔ **the same collision `app.css` already recorded once**, when the circle
+          sat *"squarely on top of"* the clear-everything control and was answered with
+          bottom padding. Padding only clears the LAST element at full scroll; every other
+          control still passes underneath. ➡️ A FLOATING CONTROL OVER A SCREEN OF CONTROLS
+          IS A COLLISION WAITING FOR A WIDER LABEL, so this one stops floating.
+
+          ⭐ Which is also what was asked for: *"How to send an invitation link should be
+          the most prominent thing on the page… it should not be at the very bottom of the
+          page where it is not immediately seen."* And every tester was on a desktop, where
+          a bottom-right circle is not where anyone looks — the FAB was justified in
+          `app.css` as *"where a phone user's thumb already goes"*.
+
+          ⚠️ The plus is DRAWN rather than the character `＋` (U+FF0B). That removes a font
+          dependency for nothing, and `app.css`'s progress-list note already prefers drawn
+          marks for the same reason: *"a font without it renders tofu"*.
+
+          ⛔⛔⛔⛔ IT IS NOT DRAWN BECAUSE USERS SAW TOFU, AND I RECORDED THAT IT WAS BEFORE
+          HANNU CORRECTED ME. U+FF0B measured 14.41px here against U+FFFF's identical
+          14.41px — a real missing-glyph box — and I read that as an explanation for why
+          testers could not find the button. **He then checked the actual machines: Android
+          Chrome, Android Firefox, and Ubuntu Chrome, Firefox and Opera all draw it
+          normally.** Desktop distributions ship Noto CJK; this dev container does not.
+          ➡️ ⭐⭐⭐⭐ **THE CONTAINER IS NOT A DEVICE.** The measurement was correct and its
+          subject was the box I ran it in, so it was evidence about the instrument and I
+          reported it as evidence about the product — the same fault class as
+          `reference_codex_review`'s silent-failure finding, arriving from the other side.
+
+          ⭐ **His two sentences are the real diagnosis and neither is about the glyph:**
+          *"it was at the very bottom of the page and just that symbol and a thin one."*
+          Position and weight. Everything below answers those.
+
+          ⚠️ THE `aria-label` STAYS ALONGSIDE THE TEXT. A glyph with no accessible name is
+          a button a screen reader calls "button", and `probe-accessible-names` reads the
+          attribute. ⚠️ The span is empty in this FILE on purpose: `visibleText()` in
+          `test/copy.mjs` reads the file, so a sentence typed here would be a stray;
+          `openHome()` fills it from the same constant that sets the `aria-label`, which is
+          what stops one button from having two different names.
+        -->
+        <div class="createrow">
+          <button id="create">
+            <svg class="createglyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 5v14M5 12h14" />
+            </svg><span id="create-label"></span>
+          </button>
+        </div>
+
+        <div class="chats" id="channels"></div>
+
+        <div class="listrest">
+          <div class="row">
+            <!-- Feedback 11. The list offered a way to make a link and no way to open
+                 one, so a person holding somebody else's link had nowhere to go.
+                 Round 5 item 2: `.edged`, because it is the OTHER half of the same
+                 act as the filled button beside it — one of you sends the link and
+                 the other opens it — and it was reading as an also-ran. -->
+            <button id="home-paste" class="secondary edged"></button>
+            <button id="check" class="secondary"></button>
+          </div>
+
+        <!-- D-151: every reply §7.3.3 case 5 can give — the two outcomes and the
+             once-an-hour refusal — lands here, under the button that asked. A check
+             that FAILED used to write into `#home-note` instead, on top of §7.3.2's
+             weak-freshness notice, which is a rollback warning on this same screen. -->
+        <p class="note mt" id="check-note"></p>
+
+        <!-- D-130, on the screen a person lands on after unlocking somewhere new.
+             Hidden whenever the count is zero, which is every ordinary session. -->
+        <p class="note mt" id="home-reconnect"></p>
+        <p class="note mt" id="home-note"></p>
+
+        <!--
+          Feedback 3, 4, 5 and 7 — one hole found from four directions. The Ghost
+          gate described the BROWSER in forensic detail and the server not at all,
+          and the server is what a person asks about: what reaches it, can it read
+          it, when does it go. Every sentence needed to answer that already existed
+          in PROTOCOL.md and none of it had ever been said to a user.
+
+          ⚠️ `metadata` is not an afterthought. Three reassuring sentences with
+          nothing after them would be overclaiming by omission.
+        -->
+        <!--
+          Round 6 (D-110): the two that carry a disclosure are <div class="note">
+          rather than <p>, because a term panel is a block and a <p> may not hold
+          one. The two without a marked term stay as they were.
+        -->
+        <div class="sep">
+          <div class="note" id="server-read"></div>
+          <p class="note" id="server-gone"></p>
+          <p class="note" id="server-list"></p>
+          <div class="note" id="server-meta"></div>
+        </div>
+
+        <!--
+          §4.3's lock, AS A CONTROL — D-163.
+
+          ⚠️⚠️ THE MECHANISM SHIPPED WITHOUT A WAY TO ASK FOR IT. `lockNow()` has always
+          dropped the derived keys and touched no store, and it could only be reached by
+          leaving the tab alone for 30 minutes. So the only button on this screen that
+          named the KEY was the one that deletes the messages, and a person who wanted to
+          put the KEY away had to choose between waiting and losing their history.
+
+          ⚠️ IT SITS ABOVE THE ENDINGS AND IN ITS OWN GROUP, because the three controls are
+          not three strengths of one action — this one keeps everything and the two below
+          it do not, and that is the difference a person is choosing between. Its note is
+          on the screen rather than in a confirmation for the same reason: the choice is
+          made before any dialog opens.
+
+          ⚠️ Kept mode only, and that is `#home`'s doing rather than a check here — Ghost
+          mode has no list, so this screen never appears in it. In Ghost `lockNow` covers
+          instead of locking, which is a different promise and has its own control.
+        -->
+        <div class="row sep">
+          <button id="lock-now" class="secondary"></button>
+          <!--
+            §4.3's SECOND TIER, AS A CONTROL. ⚠️ It is in the lock's group and not in the
+            endings' group below, and the rule that decides which is the one already
+            written above: this one keeps everything and the two below it do not. A PIN
+            change deletes nothing.
+
+            ⚠️ There is no "cover now" beside it, deliberately. `#lock-now` already
+            answers *"put this away right now"* and answers it more strongly; a fourth
+            button on a screen a tester round has just called crowded would be buying a
+            weaker version of a control that is already here.
+          -->
+        </div>
+        <p class="note mt-s" id="lock-note"></p>
+
+        <!--
+          ⚠️⚠️ ITS OWN ROW, WITH ITS OWN NOTE UNDER IT, AND THE FIRST ARRANGEMENT WAS
+          WRONG IN A WAY ONLY A PICTURE SHOWED. Both controls sat in one row and both
+          notes were stacked beneath the pair — two paragraphs that BOTH open *"Nothing
+          is deleted"*, with nothing saying which belonged to which button. ⭐ The fault
+          is not the repetition: D-187 settled that economy is not a criterion here.
+          It is that a note is only a note about something if it is next to it.
+        -->
+        <div class="row mt">
+          <button id="change-pin" class="secondary"></button>
+        </div>
+        <p class="note mt-s" id="pin-note"></p>
+
+        <!--
+          D-200, and it is SHOWN ONLY WHERE §7.5's RECORD EXISTS. PROTOCOL §7.5.3 rule 1:
+          a cover must have a way to be lifted, so the control that removes one secret may
+          only appear while the other one is there. Its own row and its own note, for the
+          reason written above `#change-pin`.
+        -->
+        <div class="row mt">
+          <button id="remove-pin" class="secondary"></button>
+        </div>
+        <p class="note mt-s" id="remove-pin-note"></p>
+
+        <!--
+          PROTOCOL §7.5, and it sits here because this group answers one question —
+          *how does this browser let me in* — and both controls are answers to it.
+
+          ⚠️ ITS OWN ROW AND ITS OWN NOTE, for the reason written above the PIN's row:
+          a note is only a note about something if it is next to it.
+        -->
+        <div class="row mt">
+          <button id="quick-set" class="secondary"></button>
+        </div>
+        <p class="note mt-s" id="quick-note"></p>
+
+        <!--
+          §7.8's ending, and §7.8 step 5's separate control beside it.
+
+          ⚠️⚠️ THEY ARE TWO CONTROLS AND MUST STAY TWO. The ordinary ending leaves
+          §7.3.2's high-water mark; the thorough one takes it, along with the whole
+          origin, and §7.8 requires it to WARN that it is resetting the check that
+          would notice an out-of-date conversation list. One control that quietly
+          did the stronger thing would manufacture the precondition for the roster
+          rollback every time somebody pressed "end".
+        -->
+        <div class="row sep">
+          <button id="end-here" class="secondary"></button>
+          <button id="end-clear" class="secondary"></button>
+        </div>
+        <p class="note mt">
+          <button id="go-panic-home" class="linkish"></button>
+        </p>
+        </div><!-- /.listrest -->
+      </section>
+
+      <!--
+        §7.3.1a's panic action. Its own screen, because it is the one control in
+        the product that reaches every device the user has.
+      -->
+      <section id="panic" aria-labelledby="panic-title" class="panel alarm hidden">
+        <h2 id="panic-title"></h2>
+        <p id="panic-reach"></p>
+        <p class="note" id="panic-other"></p>
+        <p class="note" id="panic-keeps"></p>
+        <!--
+          ⚠️ ROUND 3, FEEDBACK 4: he pressed this, his passphrase still worked
+          afterwards, and he reported it as the action not having done what it
+          said. It had — §7.3.1a deletes every CONVERSATION and cannot delete the
+          identity, because the tombstones and `purged_at` inside the list are the
+          only thing that can carry the deletion to the other devices. What was
+          wrong was the label that brought him here, and a sentence that was never
+          written.
+        -->
+        <p class="note" id="panic-survives"></p>
+        <p id="panic-ask" class="lead mt"></p>
+        <input id="panic-phrase" class="field" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" />
+        <p class="note" id="panic-note"></p>
+        <div class="row mt">
+          <button id="panic-go" class="danger"></button>
+          <button id="panic-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        §7.6 Ghost mode, before anything is created.
+
+        ⚠️⚠️ THE COST IS STATED BEFORE THE CHOICE AND THE CLAIM IS STATED EXACTLY.
+        §7.6: this is "the feature the highest-risk user is most likely to reach
+        for, so the claim has to be exact" — the guarantee is that nothing is
+        written to the roster and nothing is recoverable on another device, NOT that
+        nothing is written to disk and NOT that it dies with the tab. And Phase
+        0.5's finding (D-016) is that losing the tab is the failure people actually
+        hit, which in this mode has no recovery at all.
+
+        ⚠️ The three server sentences below were feedback 3, 4, 5 and 7 — one hole
+        found from four directions. This gate described the BROWSER in forensic
+        detail and the server not at all, and the server is what a person asks
+        about.
+      -->
+      <section id="ghost" aria-labelledby="ghost-title" class="panel hidden">
+        <h2 id="ghost-title"></h2>
+        <p id="ghost-what"></p>
+        <p id="ghost-cost"></p>
+        <p class="note" id="ghost-not-erased"></p>
+        <div class="note sep" id="ghost-server-read"></div>
+        <p class="note" id="ghost-server-gone"></p>
+        <p class="note" id="ghost-server-adds"></p>
+        <div class="note" id="ghost-server-meta"></div>
+        <div class="row mt">
+          <button id="ghost-start"></button>
+          <button id="ghost-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        §7.6's duplicated tab. A duplicate is handed a COPY of `sessionStorage`, and
+        a copy is not a conflict — so this document must not write to the session at
+        all. It is inert on purpose: not a follower, which is what a Kept-mode tab
+        without the leader lock is, because a follower shares the store it reads and
+        this one does not.
+      -->
+      <section id="duplicate" aria-labelledby="dup-title" class="panel alarm hidden">
+        <h2 id="dup-title"></h2>
+        <p id="dup-body"></p>
+        <p class="note mt" id="dup-end-note"></p>
+        <p><button id="dup-end" class="secondary"></button></p>
+      </section>
+
+      <!--
+        ARCHITECTURE §4.2.2. This identity was already open and delivering in another
+        tab when this document unlocked, so this one declines to be a second client.
+
+        ⚠️ NOT `alarm`, UNLIKE THE PANEL ABOVE. Nothing has gone wrong and nothing is at
+        risk: the conversations are all present, in a tab that is working. An alarm here
+        would tell a person to worry about the ordinary consequence of scanning a QR code.
+
+        ⚠️⚠️ THE BUTTON IS A LINK NOW (D-148). It used to be an unqualified button —
+        deliberately not `secondary`, on the argument that it is the only thing to do here
+        and must not be a dead end. Two readers read it the other way: the loudest thing on
+        the screen was the shortcut past the advice the screen had just given, so it invited
+        the press instead of the search. `.linkish` keeps it findable and stops it competing
+        with the paragraph above it, which is the same treatment every other "or do this
+        instead" in this file gets.
+      -->
+      <section id="dormant" aria-labelledby="dormant-title" class="panel hidden">
+        <h2 id="dormant-title"></h2>
+        <div id="dormant-body"></div>
+        <p><button id="use-here" class="linkish"></button></p>
+        <p class="note" id="dormant-why"></p>
+      </section>
+
+      <!--
+        §4.3's SECOND TIER, in both modes. NOT the lock screen: nothing is dropped and
+        nothing is closed, so a pairing that is waiting for a friend keeps running
+        underneath it — and the copy says which of the two it is, because a cover costs
+        digits typed into the same page and a lock costs a derivation from the eight
+        words.
+
+        ⚠️⚠️ IT USED TO BE GHOST MODE ONLY, AND THE MODE IS NOW THE SMALLER DIFFERENCE.
+        Both modes cover, both ask for a PIN, and what changes is the way out of a
+        forgotten one: `#covered-key` in the mode that has a KEY to fall back to,
+        `#covered-end` in the mode that does not. Exactly one of the two is ever shown.
+
+        ⚠️ `#covered-boxes` IS EMPTY IN THIS FILE ON PURPOSE, like `#create-label` above.
+        `visibleText()` in `test/copy.mjs` reads this file, so a digit typed here would
+        be a stray sentence; `paintPinBoxes()` builds the inputs with `createElement`,
+        which is also what Trusted Types requires.
+      -->
+      <section id="covered" aria-labelledby="covered-why" class="panel hidden">
+        <h2 id="covered-why"></h2>
+        <p class="note" id="covered-ask"></p>
+        <div class="pinrow" id="covered-boxes" role="group"></div>
+        <p class="note" id="covered-note"></p>
+        <div class="row mt">
+          <button id="uncover"></button>
+        </div>
+        <!--
+          PROTOCOL §7.5.3 / D-200 — the cover's second answer.
+
+          ⚠️⚠️ THE PIN ROW ABOVE AND THIS ROW ARE BOTH CONDITIONAL NOW, AND EXACTLY ONE OF
+          THEM IS ALWAYS PRESENT. §4.3 may not raise a cover it has no way to lift, so a
+          browser with neither secret is LOCKED instead of covered — which is what
+          `coverDue` already did for a session with no PIN.
+
+          ⚠️ IT SAYS THE SAME WORDS AS THE KEY SCREEN'S SHORTCUT, FROM THE SAME CONSTANT.
+          D-191: one act, one name. A second wording for the same button would be a second
+          thing to learn on the screen a person meets most often.
+        -->
+        <p class="mt hidden" id="covered-quick-row">
+          <button id="covered-quick"></button>
+        </p>
+        <!-- ⚠️ A `<div>` rather than a `<p>`, because `prose()` builds one `<p>` per
+             paragraph and a `<p>` may not contain another. Same reason as the four
+             server disclosures on the list screen. -->
+        <div class="note mt" id="covered-what"></div>
+        <div class="row mt">
+          <button id="covered-key" class="secondary"></button>
+          <button id="covered-end" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        §4.3's second tier, where it is chosen. Reached once per browser per KEY, and
+        once per Ghost conversation, because Hannu made it mandatory: *"Everybody must
+        set one."*
+
+        ⚠️⚠️ THE BOXES ARE `type="password"`, ONE DIGIT EACH, AND THAT SHAPE IS A
+        MEASUREMENT RATHER THAN A STYLE. It is the "B2" field Hannu tested on 2026-07-09
+        against Edge, Chrome, Firefox and Bitwarden for the seku/privis unlock key: no
+        manager could capture it silently, and `type="password"` masks natively in every
+        browser where the CSS-only variant showed plaintext in Firefox. ⭐ He asked for
+        it here by name — *"that mechanism we used in seku/privis and privsend that the
+        numbers are typed in such a field that password managers do not remember them."*
+
+        ⭐ AND THE EIGHT WORDS ALREADY HAD THIS PROPERTY BY ACCIDENT, WHICH IS WHY HE HAS
+        NEVER SEEN THEM OFFERED TO A MANAGER: `#phrase-in` is `type="text"`, carries no
+        `name`, and sits outside any `<form>` — the three things a manager looks for.
+        Worth knowing before anybody "tidies" that field into a form.
+
+        ⚠️ NO `<form>` HERE EITHER, for the same reason, and because a form would submit.
+      -->
+      <section id="pin-set" aria-labelledby="pin-set-title" class="panel hidden">
+        <h2 id="pin-set-title"></h2>
+        <!--
+          D-200. ⚠️ NOT `#pin-set-note`, WHICH IS THE REFUSAL SLOT. This screen can now be
+          reached by an act rather than only by arriving — turning §7.5 off in a browser
+          with no PIN leaves neither secret, so the PIN is asked for again immediately. A
+          person who has just pressed "Stop" and lands on "Choose a PIN" is owed the
+          sentence joining the two, and putting it where refusals go would make an
+          explanation look like an error.
+        -->
+        <p class="note hidden" id="pin-set-why"></p>
+        <!-- ⚠️ A `<div>` AND NOT A `<p>`. `prose()` appends the term's disclosure panel as
+             a SIBLING of the paragraph it came from, and a `<div>` inside a `<p>` is
+             closed by the parser before it is opened — the panel would land outside the
+             lead, after the fields. Same reason `#covered-what` became a div. -->
+        <div id="pin-set-lead" class="lead"></div>
+        <!-- ⚠️⚠️ THE REUSE WARNING IS ABOVE THE FIELDS AND NOT UNDER THE BUTTON, because
+             it is an instruction for CHOOSING rather than a fact about what was chosen.
+             D-192's finding in one line: position and weight. A sentence a person meets
+             after pressing Save has arrived too late to change anything. -->
+        <p class="note" id="pin-set-warn"></p>
+        <p class="note mt" id="pin-set-ask"></p>
+        <div class="pinrow" id="pin-set-boxes" role="group"></div>
+        <p class="note mt" id="pin-set-confirm-ask"></p>
+        <div class="pinrow" id="pin-set-confirm" role="group"></div>
+        <p class="note" id="pin-set-note"></p>
+        <div class="row mt">
+          <button id="pin-set-go"></button>
+          <button id="pin-set-cancel" class="secondary"></button>
+        </div>
+        <!--
+          ⚠️ THE HONEST PARAGRAPH IS ON THE SCREEN AND NOT IN A CONFIRMATION. §4.3's own
+          rule for the Ghost cover, applied one screen earlier: a person deciding how much
+          to trust this is deciding before any dialog opens.
+        -->
+        <div class="sep">
+          <p class="note" id="pin-set-what"></p>
+        </div>
+      </section>
+
+      <!--
+        PROTOCOL §7.5.2 — the disclosure, on the screen where the choice is made
+        (D-196). It is five separate paragraphs and the split is normative rather than
+        typographic: §7.5.2 requires the observation cost and the control cost to be
+        two sentences, because a person may accept one and refuse the other, and
+        §7.5.1's permanence is a third thing again — nothing any app can undo.
+
+        ⚠️⚠️ THERE IS NO "READ MORE" HERE AND THERE MUST NOT BE. A disclosure folded
+        behind a control is a disclosure most people do not meet, and §7.5.2 says
+        plainly that it may never be presented as a warning to be clicked through.
+      -->
+      <section id="quick-offer" aria-labelledby="quick-offer-title" class="panel hidden">
+        <h2 id="quick-offer-title"></h2>
+        <p id="quick-offer-lead" class="lead"></p>
+        <p class="note" id="quick-offer-seen"></p>
+        <p class="note" id="quick-offer-held"></p>
+        <p class="note" id="quick-offer-keeps"></p>
+        <p class="note" id="quick-offer-here"></p>
+        <!--
+          ⚠️⚠️ SHOWN ONLY WHEN `K_master` IS GONE — that is, when this screen was reached
+          from the settings rather than from the unlock. §7.5 wraps `K_master`, §7.7
+          zeroes it the moment the five derived values exist, and no copy of it survives
+          into a later screen. So the choice is between holding the one secret this
+          product never stores, and asking for it on the one screen that needs it.
+
+          ⭐ Asking is also the stronger answer. §4.3's threat is somebody who picked up
+          an unlocked device, and this control is the only one that would let them
+          arrange their own way back in tomorrow.
+
+          ⚠️ `autocomplete`, `autocapitalize` and `spellcheck` off, exactly as
+          `#phrase-in` has them — the three things a password manager looks for before
+          offering to remember what was typed.
+        -->
+        <div id="quick-key-row" class="hidden">
+          <p class="note mt" id="quick-key-ask"></p>
+          <input id="quick-key-in" class="field" type="text" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" />
+        </div>
+        <p class="note" id="quick-offer-note"></p>
+        <div class="row mt">
+          <button id="quick-offer-on"></button>
+          <button id="quick-offer-not" class="secondary"></button>
+        </div>
+      </section>
+
+      <!--
+        The undo, and it carries §7.5.1's permanence again on purpose: somebody turning
+        this off in order to take back what they disclosed has not taken it back, and a
+        screen that let them believe otherwise would be the more harmful silence.
+      -->
+      <!--
+        D-200. ⚠️⚠️ ITS OWN SCREEN AND NOT A CONFIRM DIALOGUE, FOR THE REASON `#quick-off`
+        HAS ONE: this removes a security control, and the sentence saying what takes over
+        has to be readable before the press rather than after it. D-163's rule reaches
+        screens as well as sentences — one panel that read its own state would put "choose
+        one" and "remove the one you have" behind the same title.
+      -->
+      <section id="pin-off" aria-labelledby="pin-off-title" class="panel hidden">
+        <h2 id="pin-off-title"></h2>
+        <p id="pin-off-body"></p>
+        <p class="note" id="pin-off-keeps"></p>
+        <p class="note" id="pin-off-note"></p>
+        <div class="row mt">
+          <button id="pin-off-go"></button>
+          <button id="pin-off-keep" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="quick-off" aria-labelledby="quick-off-title" class="panel hidden">
+        <h2 id="quick-off-title"></h2>
+        <p id="quick-off-body" class="lead"></p>
+        <p class="note" id="quick-off-keeps"></p>
+        <p class="note" id="quick-off-note"></p>
+        <div class="row mt">
+          <button id="quick-off-go"></button>
+          <button id="quick-off-keep" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="progress" aria-labelledby="progress-title" class="panel tall hidden">
+        <h2 id="progress-title"></h2>
+        <ul class="steps" id="steps"></ul>
+        <!--
+          D-187. THE STEPS ADVANCE WITHOUT THE SCREEN CHANGING, so `only()`'s focus
+          move — the thing that makes every other change here perceivable — never
+          fires for them. Measured on 2026-09-01: the list went from "waiting for
+          your friend" to "finishing" and nothing announced it, at the one moment a
+          person is doing nothing but waiting.
+
+          ⚠️ A LIVE REGION ON `#steps` ITSELF WOULD ANNOUNCE NOTHING. The three items
+          keep their text for the whole pairing; what moves is a class and
+          `aria-current`, and an attribute change is not a content change. The
+          announcement has to BE a content change, which is what this line is for.
+
+          ⚠️ It is not `role="alert"`. An alert interrupts whatever is being read, and
+          this is progress, not an alarm — `role="status"` waits for the end of the
+          sentence. Same choice, same reason, as D-185's notices.
+        -->
+        <p id="step-say" class="offscreen" role="status"></p>
+        <div id="linkbox" class="hidden">
+          <div class="link" id="link"></div>
+          <!-- Round 5 item 4, and D-203: on this screen there is exactly one thing to do
+               next, which is to send the link. `#share` opens the phone's own Share sheet
+               and is there only where the browser has one; elsewhere `#copy` takes the
+               accent, so one button carries it either way. -->
+          <div class="bigrow">
+            <button id="share"></button>
+            <div class="pair">
+              <button id="copy" class="secondary"></button>
+              <button id="to-qr" class="secondary"></button>
+            </div>
+          </div>
+          <!--
+            §2.1.2's QR symbol (D-114), and it opens right under its own button, above the
+            switch to a spoken code on purpose: this one is free, because the symbol draws the link that already
+            exists and nothing restarts — where the control below throws the pairing away
+            and mints a new secret. The destructive option goes last.
+
+            ⚠️⚠️ NO CAMERA IS INVOLVED AND NONE MAY BE (§2.1.2 rule 2). The scanning side
+            is the friend's own camera application, so this page asks for no permission
+            and `Permissions-Policy: camera=()` stays exactly as ARCHITECTURE §6 has it.
+            `test/qr.mjs` reads these files to check that nothing here reaches for one.
+
+            The canvas is `aria-hidden`: it carries nothing that is not already on the
+            screen as text one element above, and the alternative — an `aria-label`
+            describing it — would be an attribute holding the secret.
+          -->
+          <div id="qrbox" class="hidden">
+            <canvas id="qr" class="qr" aria-hidden="true"></canvas>
+            <p class="note mt-s mb0" id="qr-what"></p>
+            <p class="note mt-s mb0" id="qr-room"></p>
+          </div>
+          <!-- Feedback 12 asked what happens if you close the page while a link
+               you made is out there. The answer was "no, nothing", and the warning
+               was the fix. ⚠️ THAT ANSWER IS NOW "YES" IN KEPT MODE (§3.4.1b,
+               D-134): the record survives the tab and the next unlock offers to
+               carry on. The claim that it "cannot be stored durably" was wrong
+               about §3.3 — that section requires the key discarded when pairing
+               COMPLETES, which a durable record deleted at the same moment
+               satisfies exactly. `#link-keep` is Ghost's alone since D-203, because only
+               Ghost loses the pairing with the tab; Kept says "carry on" when it happens. -->
+          <p class="note mt-s" id="link-once"></p>
+          <p class="note" id="link-keep"></p>
+          <!-- D-203. ⚠️ §3 NEEDS THE PAGE THAT MADE THE LINK, and on a phone the person has
+               just left it for the application the link is sent with. `whenVisible` pauses
+               a hidden page (§3.4.1b rule 11), so coming back IS the next step. -->
+          <div class="waitbox">
+            <p class="waithead" id="wait-title"></p>
+            <p id="wait-body"></p>
+          </div>
+          <!--
+            §2.2, reached from BENEATH the link rather than instead of it (D-117).
+            The tester finding is that a person discovers their friend cannot receive
+            a link only AFTER they have made one — so the common path keeps its single
+            control and this is the second layer, exactly as D-110 handled the front
+            page. ⚠️ It restarts the pairing: one pairing has one secret, and §2.1's
+            128 bits and §2.2's 80 are not two renderings of one thing.
+          -->
+          <div class="footlinks">
+            <button id="to-code" class="linkish"></button>
+            <button id="cancel" class="linkish"></button>
+          </div>
+        </div>
+
+        <!-- D-203. The friend's side of the same wait. `runJoin` shows it a few seconds
+             after the claim, so an inviter whose page is open never makes it flash. -->
+        <div id="friend-away" class="waitbox hidden" role="status">
+          <p class="waithead" id="away-title"></p>
+          <p id="away-body"></p>
+        </div>
+
+        <!--
+          §2.2's code, and §2.2b's spelling under it — which is a MUST in the
+          specification, not a nicety: the alphabet was chosen for an eye and this
+          section's channel is an ear (D-113). Ten of the characters it kept are the
+          English E-set, which a telephone line turns into each other.
+
+          ⚠️ NO LINK IS SHOWN HERE AND NONE MAY BE. `buildLink` would make a perfectly
+          valid URL from these sixteen bytes and it would be an 80-bit link that looks
+          exactly like §2.1's 128-bit one — offered to the one person who chose this
+          route because no link can reach their friend.
+        -->
+        <div id="codebox" class="hidden">
+          <p class="note mt-s mb0" id="code-was-link"></p>
+          <p class="note mt-s mb0" id="code-once"></p>
+          <div class="code" id="code-text"></div>
+          <div class="spelling" id="code-spell"></div>
+          <div class="row">
+            <button id="copy-code" class="secondary edged"></button>
+            <button id="cancel-code" class="secondary"></button>
+          </div>
+          <p class="note mt-s" id="code-spelling"></p>
+          <p class="note mt-s" id="code-keep"></p>
+        </div>
+      </section>
+
+      <!--
+        §3.6.2, rewritten 2026-08-13 (D-081). It used to be one sentence and one
+        button that said "They match", which describes a comparison between two
+        SCREENS — and the digits are equal at both ends of every completed
+        handshake, including one with an attacker. The comparison is between one
+        screen and one PERSON, and there are three honest answers to it.
+      -->
+      <!--
+        ⚠️⚠️ ROUND 6 (D-104's DEFECT, STILL LIVE IN THE SCREEN NEXT DOOR). These three
+        were `<div class="rows">` — the CONVERSATION LIST's class again, borrowed
+        again for its `flex-direction: column`. `.rows button` (0,1,1) and
+        `button.danger` (0,1,1) are EQUAL specificity, and `.rows button` is 118
+        lines further down the stylesheet, so it won on source order: **the "this is
+        not the person I sent the invite link to" button has never rendered red.**
+        Three near-identical grey rectangles, on the one screen in this product whose
+        entire job is to make a person stop and choose deliberately.
+
+        ➡️ Exactly the trap D-104 named — a layout class that also paints — caught a
+        second time because Hannu asked for colour here and the fix had to be looked
+        at. `.answers` is layout only, like `.choices`, so the two rules can no longer
+        reach each other. ⚠️ Verified with `getComputedStyle` at both themes, never
+        with a class list: a cascade collision is invisible to `classList.contains`.
+      -->
+      <section id="verify" aria-labelledby="verify-title" class="panel hidden">
+        <h2 id="verify-title"></h2>
+        <p id="sas-ask" class="lead"></p>
+        <div class="sas" id="sas"></div>
+        <div class="note" id="sas-what"></div>
+        <div class="answers mt">
+          <button id="sas-ok" class="answer same"></button>
+          <button id="sas-later" class="answer later"></button>
+          <button id="sas-wrong" class="answer wrong"></button>
+        </div>
+      </section>
+
+      <!--
+        D-139. ⚠️ `#chat-name` AND `#live` HAVE MOVED INTO THE APP BAR and are no
+        longer inside this section — WhatsApp puts the name and "online" there, and
+        keeping them here would mean the name scrolls away with the conversation.
+        `app.js` still reaches both by id, so the renderers did not change; what
+        changed is which box the browser paints them in.
+      -->
+      <section id="chat" class="chatpane hidden">
+        <!--
+          §3.5's evidence, on the conversation, for as long as the conversation
+          exists. ⚠️⚠️ THIS ONE IS AN `alarm` AND THE UNVERIFIED BANNER BELOW IS
+          DELIBERATELY NOT, and the distinction is the whole reason either is
+          believable. Every ordinary conversation is unverified for a while, so a
+          banner that shouted there would be trained away long before the day it
+          mattered. This one appears on a conversation whose invitation was
+          demonstrably held by a second party — which is the day it matters.
+
+          ⚠️ IT IS FIRST IN THE SECTION, ABOVE EVERY OTHER BANNER, and it has no
+          dismiss control by design: §3.5 requires the warning to be
+          non-dismissable, and `roster.setTripwire` has no inverse. The remedy is
+          deleting the conversation.
+        -->
+        <div id="chat-tripwire" class="banner alarm hidden">
+          <p class="m0"><strong id="tripwire-alarm-title"></strong></p>
+          <div class="note" id="tripwire-alarm-what"></div>
+        </div>
+        <!-- §3.6.2's state, on the conversation, for as long as it is unverified.
+             It must not shout: the channel is encrypted either way and the one
+             unchecked thing is who is at the far end. An alarm on every ordinary
+             conversation is an alarm nobody reads on the day it matters. -->
+        <div id="chat-unverified" class="banner hidden">
+          <!--
+            Round 6 (D-112): `<p class="note" id="unverified-more">` stood under this
+            and is deleted on the tester round's explicit instruction — *"do not use
+            this, confused everyone."* It read "Nothing says anything is wrong, and it
+            is encrypted either way", which is true and reads as a confession. What it
+            was for now lives in `terms["six-digits"]`, one tap from the line below.
+
+            ⚠️ The ELEMENT outlived the string by one round of my own carelessness: I
+            removed the `text()` call in `app.js` and left an empty `<p>` sitting here,
+            which the browser check found by listing the ids that were supposed to be
+            gone. A renderer with no element fails loudly; an element with no renderer
+            is invisible, and it is the direction that survives review.
+          -->
+          <div class="m0" id="unverified-what"></div>
+          <p class="m0 mt-s"><button id="verify-now" class="secondary"></button></p>
+        </div>
+        <!--
+          ⚠️ WHATSAPP'S "SYSTEM MESSAGE" — a centred chip on the wallpaper, which is
+          where a messenger puts a statement the app is making about the conversation
+          rather than something either person said. These four were scattered: one
+          note above the log and three below the composer. They are the same KIND of
+          sentence and they now look like it.
+
+          ⚠️ ABOVE THE LOG RATHER THAN INSIDE IT, and that is a compromise worth
+          naming. WhatsApp's system messages sit in the timeline and scroll away with
+          it; `renderLog` calls `replaceChildren()` on `#log`, so anything placed
+          inside would be erased on the next render. Putting them in the timeline
+          properly is a change to the renderer, not to the layout — Phase 2.
+        -->
+        <div class="sysmsgs">
+          <p class="sysmsg" id="chat-verified"></p>
+          <p class="sysmsg" id="chat-local"></p>
+          <p class="sysmsg" id="chat-ghost"></p>
+          <p class="sysmsg" id="chat-ttl"></p>
+        </div>
+
+        <!-- D-130. This browser holds the conversation and has never held its keys —
+             §6.3's "cleared storage, or device migration", which is what opening the
+             app in a different browser IS. It sits ABOVE the log because in exactly
+             this case the log is empty, and a note under an empty box is a note
+             nobody reads. A `banner`, not an `alarm`: nothing is broken and nothing
+             was attacked, there is one thing to do. -->
+        <div id="chat-reconnect" class="banner hidden">
+          <!-- ⚠️ ORDER IS THE INSTRUCTION, NOT THE EXPLANATION. What to do, then what it costs
+               not to, then why. `why` sat in the MIDDLE until 2026-08-18, which put background
+               between an instruction and its consequence — and Hannu's rewrite of these two
+               sentences reads as one thought, so they have to be adjacent. -->
+          <p class="m0" id="reconnect-what"></p>
+          <p class="note" id="reconnect-cost"></p>
+          <p class="note" id="reconnect-why"></p>
+        </div>
+
+        <!-- §6.7.1's closing notice, at the receiving end. -->
+        <div id="chat-closed" class="banner alarm hidden">
+          <p class="m0" id="closed-what"></p>
+          <p class="note" id="closed-more"></p>
+          <p class="note" id="closed-yours"></p>
+          <p class="note" id="closed-next"></p>
+        </div>
+
+        <div id="log" class="log"></div>
+
+        <!--
+          ⚠️ THE SEND BUTTON IS A CIRCLE AND ITS LABEL IS AN `aria-label`. That is
+          not styling for its own sake: D-104's rule was *"a filled accent is the
+          one action on a screen"*, and D-139 puts a filled accent on every outgoing
+          bubble, which breaks the rule as arithmetic. WhatsApp separates the two by
+          SHAPE instead of colour. See `.send` in `app.css` — take the roundness off
+          and the rule fails again, silently, on the screen it was written for.
+        -->
+        <!--
+          ⚠️⚠️ A `<textarea>` AND NOT AN `<input>`, SINCE ROUND 19. An `<input>` cannot
+          hold a newline at all — not a styling limitation but a value one, so no key
+          binding could have made paragraphs work while this was an input.
+
+          ⚠️ IT SHIPS WITH NO CONTENT AND NO `placeholder` ATTRIBUTE. `test/copy.mjs`
+          reads text nodes and placeholders straight out of this file and fails on any
+          the copy module did not produce; the placeholder is set at boot from
+          `copy.chat.placeholder`, exactly as it was on the input.
+
+          ⚠️ `rows="1"` IS THE FLOOR, NOT THE SIZE. app.js grows it to fit what is typed
+          and `app.css` caps it, so the composer starts as one line and the conversation
+          keeps the rest of the screen.
+        -->
+        <form id="composer" class="composer">
+          <textarea id="text" rows="1" autocomplete="off"></textarea>
+          <button id="send" class="send" type="submit">➤</button>
+        </form>
+
+      </section>
+
+      <section id="tripwire" aria-labelledby="tripwire-title" class="panel alarm hidden">
+        <h2 id="tripwire-title"></h2>
+        <p id="tripwire-body"></p>
+      </section>
+
+      <section id="failure" aria-labelledby="failure-title" class="panel alarm hidden">
+        <h2 id="failure-title"></h2>
+        <p id="failmsg"></p>
+        <p class="note" id="failcode"></p>
+        <p class="mt"><button id="fail-back" class="secondary"></button></p>
+      </section>
+
+      <!--
+        D-085. Feedback 13: Opera opened the page in about a second, Chrome took
+        nearly ten, and that is NOT DIAGNOSED. `crypto/argon2.js` has recorded the
+        cost of every derivation since it was written and nothing ever showed it.
+
+        ⚠️ It goes nowhere. A product whose claim is that the server learns nothing
+        does not acquire a telemetry channel to answer a performance question — the
+        person holding the device reads the numbers out.
+      -->
+      <!--
+        ⚠️ HIDDEN WHILE A CONVERSATION IS OPEN, AND THE REASON IS A MEASUREMENT.
+        This footer is the last child of the scroller, so it takes its height from
+        every screen including the conversation — which is a full-height pane whose
+        composer is supposed to sit on the floor of the window. It measured 819px of
+        an 880px window with this footer under it: sixty-one pixels of "Show timings"
+        between the thing you type into and the bottom of the phone.
+
+        D-085's timings are reachable from every other screen, which is where a
+        person goes looking for them. WhatsApp has nothing here at all.
+      -->
+      <footer class="diag" id="diagfoot">
+        <button id="diag-toggle" class="linkish"></button>
+        <div id="diag" class="hidden">
+          <p class="note m0" id="diag-note"></p>
+          <pre class="diagbox" id="diag-body"></pre>
+          <!--
+            ⚠️ UNDER the readout and not beside the toggle, because the order is the
+            instruction: what this is, what it says, and only then what you can do with
+            it. A copy control above the numbers would offer to send something the
+            person has not looked at yet, and the note directly above promises they can.
+          -->
+          <button id="diag-copy" class="linkish"></button>
+        </div>
+      </footer>
+      </div><!-- /.screens -->
+    </main>
+    <script type="module" src="/app/app.js"></script>
+  </body>
+</html>

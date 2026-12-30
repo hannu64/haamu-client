@@ -309,6 +309,8 @@ export const start = {
   withKey: "Open with my KEY",
   // Both halves are the same constant and the same fact `product.what` states.
   promise: `Only you and your friend can read the messages. The messages auto-delete after ${span(MESSAGE_TTL_S)}.`,
+  // Written into `index.html` itself: nothing else can be shown where no script runs.
+  noScript: "haamu needs JavaScript, and it is turned off in this browser.",
 };
 
 /** The same page for somebody who opened an invite link or typed a code. */

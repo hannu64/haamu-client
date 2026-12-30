@@ -710,6 +710,7 @@ button.edged { border-color: var(--accent); color: var(--accent); }
 .footlinks { margin-top: auto; padding-top: 0.4rem; border-top: 1px solid var(--line-strong);
   display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
 .footlinks .linkish { min-height: 2.75rem; }
+.footlinks a.linkish { display: inline-flex; align-items: center; }
 .linkish.quiet { color: var(--muted); }
 .panel.tall .note { text-wrap: pretty; }
 .footrow { margin-top: auto; padding-top: 1.2rem; display: flex; flex-direction: column; }
