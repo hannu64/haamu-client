@@ -1169,4 +1169,214 @@ section("§3.4.1b rule 10 — a write whose answer was lost (0.9.20)");
   await api.del(idPath).catch(() => {});
 }
 
+// ------------------------------- §3.3 and §3.4 — stored first, then told (0.9.36)
+
+section("§3.3, §3.4 — the chat is stored before the pairing lets go of it (0.9.36)");
+
+/** Where a client keeps its chats, for these tests: roots in the order they were stored. */
+function chatList({ failOnce = false } = {}) {
+  const roots = [];
+  let failing = failOnce;
+  return {
+    roots,
+    keep: async (r) => {
+      if (failing) {
+        failing = false;
+        throw new NetworkError("PUT /api/roster: never left");
+      }
+      if (!roots.includes(hex(r.channelRoot))) roots.push(hex(r.channelRoot));
+    },
+  };
+}
+const statusOf = async (link) => {
+  const { pairingId } = await pairing.derivePairing(pairing.parseLink(link));
+  return await api.get(`/api/pair/${b64uEncode(pairingId)}/status`);
+};
+/** An `api` whose matching POST throws `err` after (or instead of) reaching the server. */
+const postThat = (match, act) => ({
+  ...api,
+  post: async (path, body, opts) => (match(path) ? act(() => api.post(path, body, opts)) : api.post(path, body, opts)),
+});
+
+{
+  // The order, seen from the server: when each side stores its chat, has the other been told?
+  let link;
+  const seen = {};
+  const iRun = flow.initiate({
+    api, origin: ORIGIN, storage: memRecords(),
+    onEvent: (e) => e.type === "link" && (link = e.link),
+    keep: async () => void (seen.i = (await statusOf(link)).state),
+  });
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  await Promise.all([
+    iRun,
+    flow.join({ api, link, storage: memRecords(), keep: async () => void (seen.j = (await statusOf(link)).state) }),
+  ]);
+  equal("the joiner stores the chat while the session can still be finished", seen.j, "revealed");
+  check("the initiator stores it once the friend can have it", ["revealed", "used"].includes(seen.i), seen.i);
+}
+
+{
+  // ⭐⭐⭐ THE INITIATOR'S BROWSER CLOSES RIGHT AFTER THE REVEAL. The friend finishes and deletes
+  // the session. Before 0.9.36 the friend had a chat and this person had nothing, for ever.
+  const iStore = crashable(memRecords());
+  const j = chatList();
+  let link;
+  const iApi = postThat((p) => p.endsWith("/reveal"), async (send) => {
+    await send();
+    iStore.crash();
+    throw Object.assign(new Error("discarded"), { name: "AbortError" });
+  });
+  const iRun = flow.initiate({
+    api: iApi, origin: ORIGIN, storage: iStore, onEvent: (e) => e.type === "link" && (link = e.link),
+  });
+  iRun.catch(() => {});
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  await flow.join({ api, link, storage: memRecords(), keep: j.keep });
+  await iRun.catch(() => {});
+  iStore.reboot();
+  equal("the friend has finished: the session is spent", (await statusOf(link)).state, "used");
+
+  // A day later, to make it harder: the record of an answered pairing does not expire.
+  const rec = await iStore.get(flow.INFLIGHT_KEY);
+  await iStore.set(flow.INFLIGHT_KEY, { ...rec, expires_at: Date.now() - 1 });
+  equal("the record of an answered pairing outlives its day", String((await flow.loadInFlight(iStore))?.peer?.length), "32");
+
+  const i = chatList();
+  const resumed = await flow.resume({ api, storage: iStore, keep: i.keep });
+  equal("⭐⭐⭐ and the initiator still gets the same chat", i.roots.join(), j.roots.join());
+  check("with the same six digits to compare", /^[0-9]{6}$/.test(resumed?.sas ?? ""));
+  equal("the record goes once the chat is stored", iStore.size, 0);
+}
+
+{
+  // The friend's answer to the reveal is quicker than this device's network: the reveal lands,
+  // the answer is lost, the friend finishes, and the second look finds a spent session.
+  const i = chatList();
+  const j = chatList();
+  let link;
+  let jDone;
+  let lost = false;
+  const iApi = postThat((p) => p.endsWith("/reveal"), async (send) => {
+    if (lost) return await send();
+    lost = true;
+    await send();
+    await jDone;
+    throw new NetworkError("POST reveal: answer lost");
+  });
+  const iRun = flow.initiate({
+    api: iApi, origin: ORIGIN, storage: memRecords(), keep: i.keep,
+    onEvent: (e) => e.type === "link" && (link = e.link),
+  });
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  jDone = flow.join({ api, link, storage: memRecords(), keep: j.keep });
+  await iRun;
+  equal("⭐⭐ a reveal whose answer was lost while the friend finished is not a failure", i.roots.join(), j.roots.join());
+}
+
+{
+  // Storing fails on both sides, once each: nothing is let go of, and carrying on finishes it.
+  const iStore = memRecords();
+  const jStore = memRecords();
+  const i = chatList({ failOnce: true });
+  const j = chatList({ failOnce: true });
+  let link;
+  const iRun = flow.initiate({
+    api, origin: ORIGIN, storage: iStore, keep: i.keep, onEvent: (e) => e.type === "link" && (link = e.link),
+  });
+  iRun.catch(() => {});
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  const jErr = await flow.join({ api, link, storage: jStore, keep: j.keep }).catch((e) => e);
+  const iErr = await iRun.catch((e) => e);
+  check("a chat that could not be stored is an interruption, not an ending",
+    !flow.endsThePairing(jErr) && !flow.endsThePairing(iErr), `${jErr?.reason ?? jErr} / ${iErr?.reason ?? iErr}`);
+  equal("⭐⭐ the friend did not delete the session it still needs", (await statusOf(link)).state, "revealed");
+  equal("and both records are still there", `${iStore.size},${jStore.size}`, "1,1");
+  await flow.resume({ api, storage: jStore, keep: j.keep });
+  await flow.resume({ api, storage: iStore, keep: i.keep });
+  equal("carrying on finishes it on both sides", `${i.roots.length},${i.roots.join()}`, `1,${j.roots.join()}`);
+  equal("and both records are gone", `${iStore.size},${jStore.size}`, "0,0");
+}
+
+{
+  // The joiner's browser closes after the delete landed and before its own record went.
+  const iStore = memRecords();
+  const jStore = crashable(memRecords());
+  const j = chatList();
+  const { run: iRun, link } = await initiatorWithLink(iStore);
+  const jApi = { ...api, del: async (...a) => { await api.del(...a); jStore.crash(); } };
+  const done1 = await flow.join({ api: jApi, link, storage: jStore, keep: j.keep });
+  await iRun;
+  jStore.reboot();
+  equal("the record outlived a finished pairing", jStore.size, 1);
+  const links = {
+    recogniseLink: async (memo) =>
+      hex(memo) === hex(done1.linkMemo) ? { kind: "channel", root: b64uEncode(done1.channelRoot) } : null,
+  };
+  const again = await flow.resume({ api, storage: jStore, links, keep: j.keep });
+  equal("⭐⭐ carrying on shows the chat that is there, not an ended pairing", again?.sas, done1.sas);
+  equal("it is there once, and the record is gone", `${j.roots.length},${jStore.size}`, "1,0");
+}
+
+{
+  // A cancel at the last moment before the answer: nobody has a chat, and the friend is told.
+  const iStore = memRecords();
+  const i = chatList();
+  const j = chatList();
+  const controller = new AbortController();
+  let link;
+  const iRun = flow.initiate({
+    api, origin: ORIGIN, storage: iStore, keep: i.keep, signal: controller.signal,
+    onEvent: (e) => {
+      if (e.type === "link") link = e.link;
+      if (e.type === "claimed") controller.abort(Object.assign(new Error("cancelled"), { reason: "cancelled" }));
+    },
+  });
+  iRun.catch(() => {});
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  const started = Date.now();
+  const jRun = flow.join({ api, link, storage: memRecords(), keep: j.keep });
+  jRun.catch(() => {});
+  await iRun.catch(() => {});
+  check("a cancel before the answer is a cancel", (await flow.abandon({ api, storage: iStore })) !== "too_late");
+  await expectFailure(jRun, "not_found", "⭐⭐⭐ the friend who is already waiting is told at once");
+  check("within seconds, not after ten minutes of watching", Date.now() - started < 8000, `${Date.now() - started} ms`);
+  equal("and nobody has a chat", i.roots.length + j.roots.length, 0);
+}
+
+{
+  // The same cancel a moment later: the friend may have the chat, so this side gets it too.
+  const iStore = memRecords();
+  const i = chatList();
+  const j = chatList();
+  const controller = new AbortController();
+  let link;
+  let answer;
+  const iApi = postThat((p) => p.endsWith("/reveal"), async (send) => {
+    controller.abort(Object.assign(new Error("cancelled"), { reason: "cancelled" }));
+    answer = await flow.abandon({ api, storage: iStore });
+    return await send();
+  });
+  const iRun = flow.initiate({
+    api: iApi, origin: ORIGIN, storage: iStore, keep: i.keep, signal: controller.signal,
+    onEvent: (e) => e.type === "link" && (link = e.link),
+  });
+  while (!link) await new Promise((r) => setTimeout(r, 25));
+  await Promise.all([iRun, flow.join({ api, link, storage: memRecords(), keep: j.keep })]);
+  equal("a cancel after the answer says that it is too late", answer, "too_late");
+  equal("⭐⭐ and both sides have the chat, never one of them", i.roots.join(), j.roots.join());
+}
+
+{
+  // §3.4.1b rule 5: the one slot. A new link ends the old one instead of leaving it claimable.
+  const store = crashable(memRecords());
+  const first = await initiatorDiscardedAfterPublishing(store);
+  const { run, link } = await initiatorWithLink(store);
+  const old = await statusOf(first).then((s) => s.state, (e) => e.status);
+  equal("⭐⭐ rule 5: starting a new link ends the unfinished old one", old, 404);
+  equal("and the new one is claimable", (await statusOf(link)).state, "open");
+  await flow.abandon({ api, storage: store });
+  run.catch(() => {});
+}
+
 done();

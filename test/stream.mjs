@@ -176,12 +176,15 @@ section("§5.3 — one connection, from ready to gone");
 {
   const ac = new AbortController();
   const run = stream.runOnce({ mailboxId: "M", token: "t", eventSource: Fake, now: () => 0 });
+  await tick();
+  const beside = last; // ⚠️ `last` is the NEWEST connection: a `bye` sent to it later never reached this one
   const aborted = stream.runOnce({ mailboxId: "M", token: "t", eventSource: Fake, signal: ac.signal, now: () => 0 });
   await tick();
   ac.abort();
   equal("an abort is a distinct, non-failure ending", (await aborted).reason, stream.ENDED_ABORTED);
-  last.emit("bye");
-  await run;
+  equal("and the connection beside it stays open", String(beside.closed), "0");
+  beside.emit("bye");
+  equal("until it ends by itself", (await run).reason, stream.ENDED_BYE);
 }
 
 await rejects(

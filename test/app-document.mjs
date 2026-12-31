@@ -875,10 +875,20 @@ section("§3.6.2 — the three answers are offered only once there is something 
     body.lastIndexOf("paired = ") < decides,
     "the last `paired =` precedes the screen change"
   );
+  // Since 0.9.36 the write is `keepChat`, and `flow/pair.js` awaits it before the pairing lets
+  // go (§3.3, §3.4). `succeed` runs after the flow has returned, so what is left to guard here
+  // is that both modes write there and that no way into a pairing forgets to hand it over.
+  const stores = bodyAfter(src, "async function keepChat(result) {", "\n}\n");
   check(
-    "⚠️ and that holds for the roster write itself, not merely the assignment",
-    body.indexOf("addChannel") < decides && body.indexOf("setChannel") < decides,
-    "both modes write before the screen"
+    "⚠️ and that holds for the write itself: both modes store in `keepChat`",
+    stores.includes("roster.addChannel(") && stores.includes("ghost.setChannel(") && !/addChannel|setChannel/.test(body),
+    `${stores.length} characters of body`
+  );
+  const ways = [...src.matchAll(/await flow\.(initiate|join|resume)\(\{([\s\S]*?)onEvent:/g)];
+  check(
+    "⛔⛔ every way into a pairing hands it over",
+    ways.map((w) => w[1]).sort().join() === "initiate,join,resume" && ways.every((w) => w[2].includes("keep: keepChat,")),
+    ways.map((w) => `${w[1]}: ${w[2].includes("keep: keepChat,")}`).join(", ")
   );
 
   // ⭐ And the guard still refuses the order it was written about.

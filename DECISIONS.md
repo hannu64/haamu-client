@@ -5546,6 +5546,30 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-209. ⭐⭐ The chat is stored before the pairing lets go of it
+
+**2026-12-31.** Found on paper while the next step was planned, confirmed by an outside review, and then measured in real browsers.
+
+- **One of two people could be left without the chat.** The inviter's device showed its key, forgot the pairing, and stored the chat after
+  that. A browser closed in that moment left the friend writing to somebody who had nothing. On the friend's side the same gap stood between
+  ending the session and forgetting it. Now the inviter's record holds everything the chat is made of before the key is shown, each side stores
+  the chat before it lets go, and a pairing that was answered is carried on however late the person comes back.
+- **A phantom chat was the alternative, and it was turned down.** Putting the chat in the list before the key is shown is simpler, and it leaves a
+  chat with nobody in it whenever the last step fails or the person cancels. The list holds only chats that both sides can have.
+- **A cancel counts until the friend may have the chat, and not after.** Before, both have nothing, and the friend is told at once. After, both have the
+  chat, and it can be deleted like any other.
+- **A cancel that met the friend's arrival was lost on the server,** and the friend's browser went on watching a finished link. Two faults, each
+  hiding the other. The old comment in `DeletePairing` argued that one statement cannot miss; the test that holds the two against each other
+  shows that it did, every time.
+- **Starting a second link now ends the first one,** as PROTOCOL §3.4.1b rule 5 had said since August and no code did.
+- ⭐ **A test can be slow because it is wrong.** One suite took 45 seconds: it said goodbye to the wrong connection and then waited out a real timer. It
+  takes a third of a second now, and checks one thing more.
+- Guards: `test/e2e-pair.mjs` (the last section), `pairing_test.go`, `test/app-document.mjs`, `probe-store-first.mjs` in a browser.
+
+**The same day, Hannu's wording for the Finnish `/fi/keskustelu-linkilla`:** *"ei tiliä, ei puhelinnumeroa, ei sovellusta"* in the title, the heading, the
+description and the text, and not *"ei tiliä eikä puhelinnumeroa"*, because people search for the plain form. The title has 63 characters, and
+`test/pages.mjs` allows that.
+
 ### D-208. Three pages for people who search, and an honest PIN sentence where there is no KEY
 
 **2026-12-30, Hannu:** *"some of the text should be divide to several pages with distinct keywords stressed and

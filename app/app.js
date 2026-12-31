@@ -4893,11 +4893,12 @@ const markStep = (active) => {
  * occasions the roster may be written, and it has to happen before the
  * conversation is usable — a root that is not in the roster is a conversation this
  * device forgets the moment the tab closes.
+ *
+ * ⛔ `flow/pair.js` CALLS IT, AS `keep`, BEFORE THE PAIRING LETS GO (§3.3 and §3.4, 0.9.36).
+ * A write that fails here leaves the pairing unfinished and resumable. It is called again
+ * when a pairing is carried on, so a chat that is already here is not written twice.
  */
-async function succeed(result) {
-  // §2.1.2 rule 4, and D-124: the link and its symbol are spent the moment this runs.
-  clearPairingSurface();
-
+async function keepChat(result) {
   // ⚠️ Only a VERIFIED tripwire is an alarm. The server sets its flag whenever a
   // second claim arrives, and it cannot do better — it has no key with which to
   // check one (§3.5). An unverified flag means somebody who watched `pairing_id`
@@ -4932,13 +4933,9 @@ async function succeed(result) {
   // no blob is created, and the server is never told that this device holds a
   // conversation at all.
   if (isGhost()) {
-    const entry = await session.ghost.setChannel({
-      root: result.channelRoot,
-      role: result.role,
-      name,
-      tripwire,
-    });
-    paired = { ...entry, rootBytes: result.channelRoot };
+    await session.ghost.setChannel({ root: result.channelRoot, role: result.role, name, tripwire });
+  } else if (session.roster.channel(result.channelRoot)) {
+    if (tripwire) await session.roster.setTripwire(result.channelRoot);
   } else {
     // §3.4.1c rule 6: `linkMemo` is written WITH the write that creates the channel and
     // never in one of its own — the same requirement, and the same reason, as §3.5's
@@ -4951,10 +4948,16 @@ async function succeed(result) {
       tripwire,
       linkMemo: result.linkMemo ?? null,
     });
-    const entry = session.roster.channel(result.channelRoot);
-    paired = { ...entry, rootBytes: result.channelRoot };
     session.tabs.announce("roster", { id: TAB_ID });
   }
+}
+
+/** The pairing is finished and its chat is stored: show the six digits. */
+async function succeed(result) {
+  // §2.1.2 rule 4, and D-124: the link and its symbol are spent the moment this runs.
+  clearPairingSurface();
+  const entry = isGhost() ? await session.ghost.channel() : session.roster.channel(result.channelRoot);
+  paired = { ...entry, rootBytes: result.channelRoot };
 
   /**
    * ⚠️⚠️ THE SCREEN COMES LAST, AND IT USED TO COME FIRST (D-165, outside review slice
@@ -4975,7 +4978,7 @@ async function succeed(result) {
    * screen offered over a channel that was not stored is a decision about nothing.
    */
   showSas(result.sas);
-  showPairingTripwire(tripwire);
+  showPairingTripwire(Boolean(paired.tripwire));
   only("verify");
 }
 
@@ -5369,6 +5372,7 @@ async function runInitiate({ as = "link" } = {}) {
       // refusal abandons the creation. `flow/pair.js` owns that ordering; this passes
       // it the thing to write into.
       links: linksFor(),
+      keep: keepChat,
       signal: controller.signal,
       onEvent: (e) => {
         // §9.1's search, on its own clock — see `measurements`. It is the only
@@ -5462,6 +5466,7 @@ async function runJoin(fragment) {
       storage: pairingStore(),
       // §3.4.1c rule 1: consulted before any claim and before §3.5's judgement.
       links: linksFor(),
+      keep: keepChat,
       onEvent: (e) => {
         if (e.type === "claimed") {
           // ⚠️ LABELLED, BECAUSE IT IS NOT THE SAME QUANTITY AS THE INITIATOR'S.
@@ -5811,7 +5816,8 @@ $("cancel").addEventListener("click", async () => {
   // §3.4.1: "On abandonment, send DELETE" — otherwise a claimable link stays alive
   // for its full lifetime, which since D-136 is a DAY rather than ten minutes. That
   // is what turned this from housekeeping into the thing the feature leans on.
-  await flow.abandon({ api, storage: pairingStore() });
+  // "too_late": the friend has this chat by now. The run finishes and shows it.
+  if ((await flow.abandon({ api, storage: pairingStore() })) === "too_late") return;
   // §2.1.2 rule 4 / D-124, and this path is why the rule is worth having: the person
   // is looking at the link when they press cancel.
   clearPairingSurface();
@@ -5831,7 +5837,8 @@ $("cancel-code").addEventListener("click", async () => {
   const cancelled = new Error("cancelled");
   cancelled.reason = "cancelled";
   controller?.abort(cancelled);
-  await flow.abandon({ api, storage: pairingStore() });
+  // "too_late": the friend has this chat by now. The run finishes and shows it.
+  if ((await flow.abandon({ api, storage: pairingStore() })) === "too_late") return;
   clearPairingSurface();
   await backToStart();
 });
@@ -5888,7 +5895,7 @@ $("to-code").addEventListener("click", async () => {
   const deleted = flow.abandon({ api, storage: pairingStore() });
 
   await pairingRun?.catch(() => {});
-  await deleted.catch(() => {});
+  if ((await deleted.catch(() => {})) === "too_late") return; // the friend opened the link after all
   pairingRun = runInitiate({ as: "code" });
   await pairingRun;
 });
@@ -5985,13 +5992,18 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
               await runResume();
             },
           },
-          {
-            label: initiator ? copy.pairing.inflight.cancel : copy.pairing.inflight.forget,
-            onClick: async () => {
-              await flow.abandon({ api, storage: pairingStore() }).catch(() => {});
-              clearNotice("resume");
-            },
-          },
+          // An answered pairing (§3.3, 0.9.36) is not offered for cancelling: the friend may have the chat.
+          ...(held.peer
+            ? []
+            : [
+                {
+                  label: initiator ? copy.pairing.inflight.cancel : copy.pairing.inflight.forget,
+                  onClick: async () => {
+                    await flow.abandon({ api, storage: pairingStore() }).catch(() => {});
+                    clearNotice("resume");
+                  },
+                },
+              ]),
         ],
       },
     ],
@@ -6027,6 +6039,8 @@ async function runResume() {
     const result = await flow.resume({
       api,
       storage: pairingStore(),
+      links: linksFor(),
+      keep: keepChat,
       signal: controller.signal,
       onEvent: (e) => {
         if (e.type === "claimed") markStep(waitingOther);

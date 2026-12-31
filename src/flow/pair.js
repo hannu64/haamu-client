@@ -270,8 +270,12 @@ function webStorageOrNull(storage) {
  * locked-down browser. **The failure is reported, not raised** — §3.4.1b rule 10's
  * own principle, that a client which cannot classify keeps working and tells the
  * truth about what it has.
+ *
+ * `peer` is the initiator's alone (§3.3, 0.9.36): the joiner's key, written down once its
+ * claim is verified and BEFORE this device reveals its own. With it the record holds the
+ * whole channel root. See `ANSWERED` below for what that changes.
  */
-async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt }) {
+async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt, peer = null }) {
   const s = recordStore(storage);
   if (!s) return false;
   try {
@@ -281,6 +285,7 @@ async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt }
       l: b64uEncode(linkSecret),
       priv: b64uEncode(privateKey),
       expires_at: expiresAt,
+      ...(peer ? { peer: b64uEncode(peer) } : {}),
     });
     return true;
   } catch {
@@ -327,7 +332,11 @@ export async function loadInFlight(storage, { api = null } = {}) {
   if (!rec) return null;
   try {
     if (rec?.v !== 1) return null;
-    if (typeof rec.expires_at !== "number" || rec.expires_at <= Date.now()) {
+    // ANSWERED: the one record that outlives its expiry (rule 4, 0.9.36). Its link is spent, so
+    // nothing claimable is left at rest, and the friend may already have the chat. Discarding
+    // it would leave a person writing to somebody who has nothing.
+    const answered = rec.role === pairing.ROLE_INITIATOR && typeof rec.peer === "string";
+    if (!answered && (typeof rec.expires_at !== "number" || rec.expires_at <= Date.now())) {
       await discardExpired(storage, rec, api);
       return null;
     }
@@ -336,6 +345,7 @@ export async function loadInFlight(storage, { api = null } = {}) {
       linkSecret: b64uDecodeExact(rec.l, pairing.LINK_SECRET_BYTES, "stored L"),
       privateKey: b64uDecodeExact(rec.priv, 32, "stored private key"),
       expiresAt: rec.expires_at,
+      peer: answered ? b64uDecodeExact(rec.peer, 32, "stored J_pub") : null,
     };
   } catch {
     // ⚠️ NO `DELETE` IS OWED HERE AND NONE CAN BE BUILT. Reaching this means `L` itself
@@ -956,87 +966,111 @@ async function solveProofOfWork(api, signal, onEvent) {
  */
 async function initiatorAwaitsClaim({
   api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, publicKey, expiresAt, signal, onEvent,
+  storage, keep, peer = null,
 }) {
   let tripwire = { raised: false, verified: false };
-  const claimed = await pollStatus(api, idPath, {
-    deadline: expiresAt,
-    signal,
-    onStatus: async (s) => {
-      const t = await readTripwire(s, macKey, commit);
-      if (t.verified && !tripwire.verified) onEvent({ type: "tripwire", ...t });
-      if (t.raised) tripwire = t;
-    },
-    until: (s) => s.state !== "open",
-  });
+  const look = async (s) => {
+    const t = await readTripwire(s, macKey, commit);
+    if (t.verified && !tripwire.verified) onEvent({ type: "tripwire", ...t });
+    if (t.raised) tripwire = t;
+  };
 
-  const joinerPublic = b64uDecodeExact(claimed.j_pub, 32, "J_pub");
-  const joinerMac = b64uDecodeExact(claimed.j_mac, 32, "mac_J");
+  const resumed = peer !== null; // an earlier run got as far as the answer below
+  let joinerPublic = peer;
+  let shown = false; // is this device's own `i_pub` already on the server?
+  if (!resumed) {
+    const claimed = await pollStatus(api, idPath, {
+      deadline: expiresAt,
+      signal,
+      onStatus: look,
+      until: (s) => s.state !== "open",
+    });
 
-  // §3.3. A claim whose MAC does not verify was made by somebody who knows
-  // `pairing_id` — which travels in the request path — but not `L`. The session
-  // is spent and cannot be recovered: the transition is a single CAS and the
-  // forger holds it. This is a denial of service and NOT an interception, and
-  // saying so accurately matters: the alarm this product raises has to mean
-  // something the day it matters.
-  if (!(await pairing.verifyClaim(macKey, joinerPublic, commit, joinerMac))) {
-    throw new PairFailure(
-      "claim_forged",
-      "this link was taken by a claim that cannot prove it came from the link — start a new one"
-    );
+    joinerPublic = b64uDecodeExact(claimed.j_pub, 32, "J_pub");
+    const joinerMac = b64uDecodeExact(claimed.j_mac, 32, "mac_J");
+
+    // §3.3. A claim whose MAC does not verify was made by somebody who knows
+    // `pairing_id` — which travels in the request path — but not `L`. The session
+    // is spent and cannot be recovered: the transition is a single CAS and the
+    // forger holds it. This is a denial of service and NOT an interception, and
+    // saying so accurately matters: the alarm this product raises has to mean
+    // something the day it matters.
+    if (!(await pairing.verifyClaim(macKey, joinerPublic, commit, joinerMac))) {
+      throw new PairFailure(
+        "claim_forged",
+        "this link was taken by a claim that cannot prove it came from the link — start a new one"
+      );
+    }
+    // `used`, and this device never answered: the session was ended before the reveal, so
+    // nobody can hold the root and there is no chat to keep (§3.5.1: `USED` is terminal).
+    if (claimed.state === "used") {
+      throw new PairFailure("not_found", "this pairing ended before it finished");
+    }
+    // ⚠️ THE TEST IS THAT THE KEY IS *OURS*, NOT MERELY THAT ONE IS THERE. A different
+    // `i_pub` is not a reveal this device made, and skipping on it would let a server
+    // suppress the real one.
+    shown = ownBytes(claimed.i_pub, publicKey, "I_pub");
   }
   onEvent({ type: "claimed" });
 
   const channelRoot = await pairing.deriveChannelRoot(privateKey, joinerPublic, linkSecret);
   const sas = await pairing.shortAuthString(channelRoot);
 
-  // ⚠️ SENT ONLY IF IT HAS NOT BEEN SENT, WHICH MATTERS ONLY TO A RESUMED I. The
-  // record is written before the offer and cleared after the reveal, so a browser
-  // discarded in between leaves a record for a session that is already `REVEALED`.
-  // §3.4.1b rule 7 says a resumption re-creates and re-claims nothing; the reveal is
-  // the same kind of step, and re-`POST`ing it would turn a pairing the other side
-  // can still finish into `server_state` on this one.
+  // ⛔⛔ §3.3 (0.9.36) — THE POINT OF NO RETURN, AND IT IS WRITTEN DOWN BEFORE IT IS PASSED.
+  // The reveal is what gives the friend the chat. Until this version the record was cleared
+  // after the reveal and the chat was stored after that, so a browser closed in between left
+  // the friend with a chat and this person with nothing. Now the record holds everything the
+  // chat is made of BEFORE the friend can have it, and goes only once the chat is stored.
   //
-  // ⚠️ THE TEST IS THAT THE KEY IS *OURS*, NOT MERELY THAT ONE IS THERE. A different
-  // `i_pub` is not a reveal this device made, and skipping on it would let a server
-  // suppress the real one.
-  const alreadyRevealed =
-    claimed.i_pub &&
-    (() => {
-      try {
-        return bytes.timingSafeEqual(b64uDecodeExact(claimed.i_pub, 32, "I_pub"), publicKey);
-      } catch {
-        return false;
-      }
-    })();
-  if (!alreadyRevealed) {
-    // The check above reads a status fetched before the reveal was attempted; this one
-    // reads a fresh status between attempts, which is the same question asked after the
-    // event rather than before it. A `wrong_state` over an `i_pub` that is ours is this
-    // device's own reveal landing twice, not §3.3 refused.
-    await writeRetrying(signal, {
-      send: () => api.post(`${idPath}/reveal`, pairing.buildReveal(publicKey), { signal }),
-      landed: landedCheck(api, `${idPath}/status`, signal, (s) => ownBytes(s?.i_pub, publicKey, "I_pub")),
-    });
-  }
-  onEvent({ type: "revealed" });
-
-  // One last look before `macKey` is discarded: a claim can arrive between the
-  // poll that returned and the reveal, and after this line nothing on this
-  // device can verify one.
+  // ⚠️ A CANCEL COUNTS UP TO THIS LINE AND NOT AFTER IT. The check and the flag are one
+  // synchronous step, so `abandon` sees either a run that will stop or one that will finish.
+  if (signal?.aborted) throw signal.reason ?? new Error("aborted");
+  finishing = true;
   try {
-    const t = await readTripwire(await readStatus(api, idPath, signal), macKey, commit);
-    if (t.verified && !tripwire.verified) onEvent({ type: "tripwire", ...t });
-    if (t.raised) tripwire = t;
-  } catch {
-    // The session may already be deleted by J. Not a failure of the pairing.
-  }
+    if (!resumed) {
+      await saveInFlight(storage, { role: pairing.ROLE_INITIATOR, linkSecret, privateKey, expiresAt, peer: joinerPublic });
+    }
+    if (!shown) {
+      let sent = 0;
+      try {
+        // A `wrong_state` over an `i_pub` that is ours is this device's own reveal landing
+        // twice, not §3.3 refused — `landedCheck` reads a fresh status and says which.
+        await writeRetrying(undefined, {
+          send: () => (sent++, api.post(`${idPath}/reveal`, pairing.buildReveal(publicKey))),
+          landed: landedCheck(api, `${idPath}/status`, undefined, (s) => ownBytes(s?.i_pub, publicKey, "I_pub")),
+        });
+      } catch (err) {
+        const failure = fail(err);
+        // Not answered at all: the record is there and the next opening carries on.
+        if (!endsThePairing(failure)) throw failure;
+        // Refused on the only attempt there has ever been: no reveal landed, so nobody has
+        // the chat. ⚠️ Otherwise an earlier one may have, and the friend may have finished
+        // and deleted the session since, which looks exactly like this. Then the chat is kept.
+        if (!resumed && sent === 1) throw failure;
+      }
+    }
+    onEvent({ type: "revealed" });
 
-  lastPairingId = null; // completed, so there is nothing left to abandon
-  // ⚠️ `linkMemo` TRAVELS OUT WITH THE RESULT because §3.4.1c rule 6 requires it in the
-  // roster write that CREATES the channel — with it or before it, never in a write of
-  // its own, for the same reason §3.5's tripwire field is taken that way. The caller
-  // cannot recompute it: `L` is gone by the time this returns.
-  return { role: pairing.ROLE_INITIATOR, channelRoot, sas, tripwire, linkMemo };
+    // One last look before `macKey` is discarded: a claim can arrive between the
+    // poll that returned and the reveal, and after this line nothing on this
+    // device can verify one.
+    try {
+      await look(await readStatus(api, idPath));
+    } catch {
+      // The session may already be deleted by J. Not a failure of the pairing.
+    }
+
+    // ⚠️ `linkMemo` TRAVELS WITH THE RESULT because §3.4.1c rule 6 requires it in the
+    // roster write that CREATES the channel — with it or before it, never in a write of
+    // its own, for the same reason §3.5's tripwire field is taken that way. The caller
+    // cannot recompute it: `L` is gone by the time this returns.
+    const result = { role: pairing.ROLE_INITIATOR, channelRoot, sas, tripwire, linkMemo };
+    await keep(result);
+    lastPairingId = null; // completed, so there is nothing left to abandon
+    return result;
+  } finally {
+    finishing = false;
+  }
 }
 
 /**
@@ -1044,7 +1078,7 @@ async function initiatorAwaitsClaim({
  * delete the session.
  */
 async function joinerAwaitsReveal({
-  api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, expiresAt, signal, onEvent,
+  api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, expiresAt, signal, onEvent, keep,
 }) {
   let tripwire = { raised: false, verified: false };
   const revealed = await pollStatus(api, idPath, {
@@ -1055,8 +1089,13 @@ async function joinerAwaitsReveal({
       if (t.verified && !tripwire.verified) onEvent({ type: "tripwire", ...t });
       if (t.raised) tripwire = t;
     },
-    until: (s) => s.state === "revealed",
+    // §3.5.1: `USED` is terminal, for a wait that is running as much as for one that starts.
+    // Without it the friend of somebody who cancelled watched a finished link for ten minutes.
+    until: (s) => s.state === "revealed" || s.state === "used",
   });
+  if (revealed.state === "used") {
+    throw new PairFailure("not_found", "this pairing ended before it finished");
+  }
 
   const initiatorPublic = b64uDecodeExact(revealed.i_pub, 32, "I_pub");
 
@@ -1076,8 +1115,14 @@ async function joinerAwaitsReveal({
   const channelRoot = await pairing.deriveChannelRoot(privateKey, initiatorPublic, linkSecret);
   const sas = await pairing.shortAuthString(channelRoot);
 
+  // ⛔ §3.4 (0.9.36): THE CHAT IS STORED BEFORE THE SESSION IS DELETED. The delete drops
+  // `i_pub`, which is the only thing a later opening could finish this pairing from. When
+  // `keep` fails, the session stays as it is and the record stays with it.
+  const result = { role: pairing.ROLE_JOINER, channelRoot, sas, tripwire, linkMemo };
+  await keep(result);
+
   // §3.4: J is now the last party to need the session, so J deletes it. Best
-  // effort — the ten-minute TTL is the guarantee, this is the courtesy.
+  // effort — the TTL is the guarantee, this is the courtesy.
   try {
     await api.del(idPath, { signal });
   } catch {
@@ -1085,7 +1130,7 @@ async function joinerAwaitsReveal({
   }
 
   lastPairingId = null; // completed, so there is nothing left to abandon
-  return { role: pairing.ROLE_JOINER, channelRoot, sas, tripwire, linkMemo };
+  return result;
 }
 
 // ------------------------------------------------------------- the initiator
@@ -1117,14 +1162,20 @@ async function joinerAwaitsReveal({
  * other caller has one, and passing `null` from a caller that has a roster would put
  * a link into the world that the maker's own other devices cannot recognise — which
  * is the entire defect D-174 measured.
+ *
+ * `keep(result)` puts the finished chat where this mode keeps chats, and is awaited BEFORE
+ * the pairing lets go of it (§3.3 and §3.4, 0.9.36). It MUST be safe to call twice with the
+ * same root: a pairing carried on after a crash calls it again. `join` and `resume` take the
+ * same one.
  */
 export async function initiate({
-  api, origin, storage, signal, as = "link", links = null, onEvent = () => {},
+  api, origin, storage, signal, as = "link", links = null, onEvent = () => {}, keep = async () => {},
 }) {
   // ⚠️ A typo here must not quietly hand back a 128-bit link to a caller that asked
   // for something a person can say out loud — the difference is invisible until the
   // friend on the telephone has nothing to read.
   if (as !== "link" && as !== "code") throw new TypeError(`initiate: unknown secret kind ${as}`);
+  await emptyTheSlot({ api, storage, signal, links, keep });
   const spoken = as === "code" ? code.newCode() : null;
   const linkSecret = spoken ? code.secret(spoken) : pairing.newLinkSecret();
   const { pairingId, macKey, linkMemo } = await pairing.derivePairing(linkSecret);
@@ -1208,6 +1259,7 @@ export async function initiate({
 
     return await initiatorAwaitsClaim({
       api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, publicKey, expiresAt, signal, onEvent,
+      storage, keep,
     });
   } catch (err) {
     failure = fail(err);
@@ -1252,7 +1304,9 @@ export async function initiate({
  * `links` is §3.4.1c's memory, as in `initiate`, and here it is what stops this
  * device joining its own identity's link. `null` is Ghost mode (rule 8).
  */
-export async function join({ api, link, storage, signal, links = null, onEvent = () => {} }) {
+export async function join({
+  api, link, storage, signal, links = null, onEvent = () => {}, keep = async () => {},
+}) {
   let linkSecret;
   const spoken = typeof link === "string" && !link.includes("#") && !link.includes("://");
   // ⚠️ TWO CONSTRUCTIONS RATHER THAN ONE WITH A TERNARY IN IT, AND `test/copy.mjs`
@@ -1323,6 +1377,12 @@ export async function join({ api, link, storage, signal, links = null, onEvent =
     // indistinguishable. Falling through to §3.4.1b rule 7 and §3.5 is what that means.
     const known = links ? await links.recogniseLink(linkMemo) : null;
     if (known?.kind === "channel") {
+      // The chat was stored and the browser closed before the rest was tidied up (§3.4).
+      // The record would go on offering to carry on a pairing that is finished.
+      if (heldHere) {
+        await clearInFlight(storage);
+        await api.del(idPath, { signal }).catch(() => {});
+      }
       // Rule 2. MUST NOT claim, MUST NOT raise §3.5's alarm, SHOULD open what is
       // already there — so the root travels with the error for the caller to open.
       const already = new PairFailure(
@@ -1371,7 +1431,8 @@ export async function join({ api, link, storage, signal, links = null, onEvent =
         linkSecret, linkMemo,
         privateKey, publicKey,
         expiresAt: heldAsInitiator.expiresAt,
-        signal, onEvent,
+        peer: heldAsInitiator.peer,
+        signal, onEvent, storage, keep,
       });
     }
 
@@ -1422,7 +1483,7 @@ export async function join({ api, link, storage, signal, links = null, onEvent =
           api, idPath, macKey, commit, linkSecret, linkMemo,
           privateKey: heldHere.privateKey,
           expiresAt: heldHere.expiresAt,
-          signal, onEvent,
+          signal, onEvent, keep,
         });
       }
       throw await describeExistingClaim(api, idPath, macKey, commit, signal);
@@ -1434,6 +1495,7 @@ export async function join({ api, link, storage, signal, links = null, onEvent =
     // would leave the device holding a private key that matches no claim it makes.
     // Knowing nothing but the hash is still true of both: the record was written
     // under that same rule.
+    if (!heldHere) await emptyTheSlot({ api, storage, signal, links, keep });
     const { privateKey, publicKey } = heldHere
       ? await x25519.keyPairFromPrivate(heldHere.privateKey)
       : await x25519.generateKeyPair();
@@ -1472,7 +1534,7 @@ export async function join({ api, link, storage, signal, links = null, onEvent =
     onEvent({ type: "claimed" });
 
     return await joinerAwaitsReveal({
-      api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, expiresAt, signal, onEvent,
+      api, idPath, macKey, commit, linkSecret, linkMemo, privateKey, expiresAt, signal, onEvent, keep,
     });
   } catch (err) {
     failure = fail(err);
@@ -1590,7 +1652,9 @@ async function describeExistingClaim(api, idPath, macKey, commit, signal) {
  * §3.1→§3.3 for I and §3.2→§3.4 for J. A tab that dies while the user is reading
  * §3.6's digits is a different question and this function does not answer it.
  */
-export async function resume({ api, storage, signal, onEvent = () => {} } = {}) {
+export async function resume({
+  api, storage, signal, links = null, onEvent = () => {}, keep = async () => {},
+} = {}) {
   const rec = await loadInFlight(storage, { api }); // D-165: rule 6 follows rule 4 everywhere
   if (!rec) return null;
   if (rec.role !== pairing.ROLE_INITIATOR && rec.role !== pairing.ROLE_JOINER) {
@@ -1626,8 +1690,26 @@ export async function resume({ api, storage, signal, onEvent = () => {} } = {}) 
         linkMemo,
         privateKey, publicKey,
         expiresAt: rec.expiresAt,
-        signal, onEvent,
+        peer: rec.peer,
+        signal, onEvent, storage, keep,
       });
+    }
+
+    // §3.4 (0.9.36): this device stored the chat and closed before the record went. The
+    // session may be `USED` by its own delete, so the list answers and not the server.
+    const known = links ? await links.recogniseLink(linkMemo, { network: false }) : null;
+    if (known?.kind === "channel") {
+      const channelRoot = b64uDecodeExact(known.root, 32, "channel root");
+      const result = {
+        role: pairing.ROLE_JOINER,
+        channelRoot,
+        sas: await pairing.shortAuthString(channelRoot),
+        tripwire: { raised: false, verified: false }, // the chat carries what was found (§3.5)
+        linkMemo,
+      };
+      await keep(result);
+      await api.del(idPath, { signal }).catch(() => {});
+      return result;
     }
 
     const offer = await readRetrying(api, idPath, signal);
@@ -1672,7 +1754,7 @@ export async function resume({ api, storage, signal, onEvent = () => {} } = {}) 
       linkMemo,
       privateKey: rec.privateKey,
       expiresAt: rec.expiresAt,
-      signal, onEvent,
+      signal, onEvent, keep,
     });
   } catch (err) {
     failure = fail(err);
@@ -1706,6 +1788,31 @@ export async function resume({ api, storage, signal, onEvent = () => {} } = {}) 
  */
 let lastPairingId = null;
 
+/** True from the moment the friend may get this chat until it is stored here (§3.3, 0.9.36). */
+let finishing = false;
+
+/**
+ * §3.4.1b rule 5: empty the one slot before a new pairing is written into it.
+ *
+ * An unfinished link of this person's own is ended on the server, or a friend who opens it
+ * later waits for somebody who can no longer answer. An ANSWERED one is finished instead: the
+ * friend may have that chat already, and the record is the only copy of it on this side.
+ *
+ * ⚠️ A FAILURE HERE STOPS THE NEW PAIRING, AND THAT IS MEANT. It is a network that does not
+ * answer, the new link needs the same network, and the old record is still whole.
+ */
+async function emptyTheSlot({ api, storage, signal, links, keep }) {
+  const held = await loadInFlight(storage, { api });
+  if (held?.peer) return void (await resume({ api, storage, links, keep }));
+  if (held?.role !== pairing.ROLE_INITIATOR) return;
+  const { pairingId } = await pairing.derivePairing(held.linkSecret);
+  try {
+    await retrying(signal, () => api.del(idPathFor(pairingId), { signal }));
+  } catch (err) {
+    throw fail(err);
+  }
+}
+
 /**
  * §3.4.1b rule 6 — the abandonment `DELETE`, on leaving a pairing screen, and rule 6's
  * "retry at the next unlock".
@@ -1723,8 +1830,12 @@ let lastPairingId = null;
  * say which role wrote it, so a J that reached here with its record already cleared
  * would have sent the `DELETE` from the memo instead. `join()` therefore no longer
  * memoises at all — it has nothing it may abandon.
+ *
+ * Returns `"too_late"` when the friend may already have the chat (0.9.36). Nothing is deleted
+ * then and the running pairing finishes: the caller leaves the screen to it.
  */
 export async function abandon({ api, storage, signal } = {}) {
+  if (finishing) return "too_late";
   // ⚠️ `api` IS PASSED IN, AND WITHOUT IT THIS FUNCTION DEFEATED ITSELF (D-165). This
   // is rule 6's "retry at the next unlock" — and its first act was a read that silently
   // destroyed the expired record it needed, leaving `lastPairingId` (null after a

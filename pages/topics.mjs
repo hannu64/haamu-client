@@ -125,9 +125,9 @@ export const topics = [
       ],
     },
     fi: {
-      title: "Keskustelu linkillä: ei tiliä eikä puhelinnumeroa",
-      description: "Luo linkki, lähetä se ystävälle ja juttele selaimessa. Kumpikaan ei anna puhelinnumeroa tai sähköpostiosoitetta eikä asenna sovellusta.",
-      lead: "haamussa aloitat keskustelun lähettämällä linkin. Ystäväsi avaa sen selaimessa, ja voitte kirjoittaa toisillenne. Kumpikaan ei luo tiliä eikä asenna sovellusta.",
+      title: "Keskustelu linkillä: ei tiliä, ei puhelinnumeroa, ei sovellusta",
+      description: "Luo linkki, lähetä se ystävälle ja juttele selaimessa. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei sovellusta.",
+      lead: "haamussa aloitat keskustelun lähettämällä linkin. Ystäväsi avaa sen selaimessa, ja voitte kirjoittaa toisillenne. Ei tiliä, ei puhelinnumeroa, ei sovellusta.",
       parts: [
         { h: "Näin keskustelulinkki toimii", ol: ["**Paina ”Aloita yksityinen keskustelu”** osoitteessa haamu.app. haamu tekee sinulle linkin.", "**Lähetä linkki ystävällesi**, esimerkiksi WhatsAppissa tai sähköpostilla.", how.fi.steps.list[2]], p: ["Linkki toimii kerran, yhdelle henkilölle, ja on voimassa 24 h. Sen jälkeen kukaan ei pääse sillä keskusteluun."] },
         { h: "Milloin keskustelulinkistä on hyötyä", ul: ["Ystäväsi ei käytä samaa viestisovellusta kuin sinä.", "Et halua antaa puhelinnumeroasi, esimerkiksi ostajalle tai henkilölle, jonka tapasit tänään.", "Haluat kertoa jotain, minkä ei pidä jäädä tavallisiin keskusteluihisi."] },
