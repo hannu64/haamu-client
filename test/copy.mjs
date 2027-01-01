@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import * as copy from "../src/ui/copy.js";
 import { MESSAGE_TTL_S } from "../src/storage/vault.js";
 import { QUARANTINE_DAYS } from "../src/flow/quarantine.js";
-import { MAX_CANDIDATE_SETS, PHRASE_WORDS, PHRASE_WORDS_LONG } from "../src/protocol/passphrase.js";
+import { PHRASE_WORDS } from "../src/protocol/passphrase.js";
 import { PAIRING_TTL_SECONDS } from "../src/protocol/pairing.js";
 import { CODE_ALPHABET, CODE_CHARS, SPELLING, normalise } from "../src/protocol/code.js";
 import { EPOCH_SECONDS } from "../src/protocol/epoch.js";
@@ -352,17 +352,6 @@ check(
   copy.product.what.some((p) => new RegExp(`\\b${PHRASE_WORDS} words\\b`).test(read(p))),
   read(copy.product.what[1])
 );
-// ⚠️ THIS ASSERTION HAS NOW BEEN REWRITTEN TWICE IN TWO DAYS BY TWO DECISIONS THAT
-// DISAGREED, and the second undid the first. D-152 capitalised the sentence, so the check
-// grew a `caps(spell(n))`; D-153 made the number a digit, so there is no letter left to
-// capitalise. ⭐ It still binds the same fact it bound before either of them — the number
-// on this line is `PHRASE_WORDS_LONG` and cannot be typed — which is why it survived both.
-check(
-  `and the longer one is ${PHRASE_WORDS_LONG}, opening the sentence as a digit`,
-  copy.phrase.longPhraseNote.startsWith(`${PHRASE_WORDS_LONG} `),
-  copy.phrase.longPhraseNote
-);
-check(`§7.4's cap is ${MAX_CANDIDATE_SETS} sets`, copy.phrase.capReached.includes(String(MAX_CANDIDATE_SETS)), copy.phrase.capReached);
 
 {
   /**
@@ -471,7 +460,10 @@ check(`§7.4's cap is ${MAX_CANDIDATE_SETS} sets`, copy.phrase.capReached.includ
    */
   const theName = /six digits/gi;
 
-  const spelled = all.filter(([, text]) => NUMBER_WORDS.test(text.replace(theName, "")));
+  // Hannu read and approved these two with "two" in them on 31.12.2026: they ask for two of the words, and there is no constant to follow.
+  const ruled = new Set(["keep.two.title", "keep.two.only"]);
+
+  const spelled = all.filter(([path, text]) => !ruled.has(path) && NUMBER_WORDS.test(text.replace(theName, "")));
   equal(
     "⭐⭐⭐ no sentence SPELLS a quantity — D-153's rule, in the direction nothing was checking",
     [...new Set(spelled.map(([p]) => p))].join(", "),
@@ -714,12 +706,6 @@ check(
   "⭐ §7.2's 404 is a retry and says it creates nothing",
   /does not create a new one/.test(copy.unlock.notFound),
   copy.unlock.notFound
-);
-
-check(
-  "§7.4's paste dialogue asks rather than scolds",
-  !/(risk|dangerous|unsafe|never paste)/i.test(copy.phrase.pasted.body),
-  copy.phrase.pasted.body
 );
 
 // ================================================ §3.6.2 — what the digits prove
@@ -1091,7 +1077,7 @@ const claimsErasure = (text) =>
       !/\b(not|never|no|without)\b/i.test(clause));
 
 const TAB_LOSS = {
-  card: copy.keep.tabWhat,
+  shared: copy.start.shared,
   offerWhat: copy.ghost.offerWhat,
   what: copy.ghost.what,
   cost: copy.ghost.cost,
@@ -1118,9 +1104,8 @@ check(
 // different defect with better paperwork.
 check(
   "⭐⭐ while the cost is still stated plainly — the warning was never the problem",
-  /(usually|almost always|expect)/i.test(copy.keep.tabWhat) &&
-    /(usually|almost always|expect)/i.test(`${copy.ghost.offerWhat} ${copy.ghost.cost}`),
-  copy.keep.tabWhat
+  /(usually|almost always|expect)/i.test(`${copy.ghost.offerWhat} ${copy.ghost.cost}`),
+  copy.ghost.cost
 );
 
 check(
@@ -2071,9 +2056,9 @@ check(
   copy.start.promise
 );
 check(
-  "⚠️⚠️ and the screen with the KEY on it says that nobody can bring it back (D-110's fact, moved with the reader)",
-  /We do not have your KEY/.test(copy.phrase.nobodyHasIt) && /cannot help you if you lose it/.test(copy.phrase.nobodyHasIt),
-  copy.phrase.nobodyHasIt
+  "⚠️⚠️ and the page about haamu says that nobody can bring the KEY back (D-110's fact; the new screen with the words comes in step B's part 6)",
+  copy.product.what.map(read).some((p) => /We do not have it/.test(p) && /cannot help you if you lose it/.test(p)),
+  read(copy.product.what[1])
 );
 {
   const gate = copy.product.what.map(read).join(" ");
@@ -2324,13 +2309,12 @@ section("§7.3 — every failure reason the roster flow can raise has a sentence
     // could read, and this check was counting its digits.
     ["list.noHistory", copy.list.noHistory("25.8.2026", 4)],
     ["panic.told", copy.panic.told(3, 5)],
-    ["phrase.longPhraseNote", copy.phrase.longPhraseNote],
-    ["phrase.setsLeft", copy.phrase.setsLeft(4)],
-    ["phrase.more", copy.phrase.more],
-    ["phrase.capReached", copy.phrase.capReached],
     ["lock.idle", copy.lock.idle],
     ["lock.coveredIdle", copy.lock.coveredIdle],
     ["ending.needsPhrase", copy.ending.needsPhrase],
+    ["ending.unsaved.done", copy.ending.unsaved.done],
+    ["here.silent", copy.here.silent],
+    ["pairing.code.keep.remembered", copy.pairing.code.keep.remembered],
     ["span(1800)", copy.span(1800)],
     ["span(86400)", copy.span(86400)],
   ];
@@ -2435,8 +2419,8 @@ check(
 
 check(
   "⭐ feedback 6 — Ghost mode is called Ghost mode, on the offer and on the screen",
-  /Ghost mode/.test(copy.keep.tab) && /Ghost mode/.test(copy.invited.ghost) && /Ghost mode/.test(copy.ghost.title),
-  `${copy.keep.tab} · ${copy.invited.ghost} · ${copy.ghost.title}`
+  /Ghost mode/.test(copy.start.shared) && /Ghost mode/.test(copy.invited.ghost) && /Ghost mode/.test(copy.ghost.title),
+  `${copy.start.shared} · ${copy.invited.ghost} · ${copy.ghost.title}`
 );
 
 check(
@@ -2452,12 +2436,6 @@ check(
   "⭐ feedback 8 — 'start a conversation' says which one, for the person who has exactly one",
   /new/.test(copy.list.start),
   copy.list.start
-);
-
-check(
-  "⭐ feedback 14 — the choice of a KEY says what a person has to do for it, and what it does not bring back",
-  /KEY/.test(copy.keep.key) && copy.keep.keyWhat.includes(`write down ${PHRASE_WORDS} words`) && /Old messages do not come back/.test(copy.keep.keyWhat),
-  copy.keep.keyWhat
 );
 
 check(
@@ -2633,17 +2611,11 @@ section("what the third round changed");
     ["panic.keeps", "the dates the conversations were deleted"],
     ["panic.reach", "conversations"],
     ["panic.told", "conversations"],
-    // D-203: "You write down 8 words. They bring your chats back": the words. Read and ruled.
-    ["keep.keyWhat", "the 8 words"],
     ["panic.otherSide", "the other people — genuinely plural, one per conversation"],
-    ["phrase.capReached", "candidate phrases"],
-    // D-202: *"all 10 sets of 6 and cannot show them again"* — the sets. Read and ruled,
-    // and it meets the condition the rule actually cares about: the plural noun stands
-    // immediately before the pronoun, so a Finnish reader hearing a plural is right.
-    ["phrase.capGone", "the sets of candidate phrases"],
     ["tabs.endUnconfirmed", "tabs"],
     ["terms.key.body.0", "the words"],
     ["terms.key.body.1", "the words"],
+    ["terms.key.body.3", "the chats"],
     ["terms.server.body.0", "messages"],
     ["verification.checkLater", "digits"],
     ["verification.matched", "digits"],
@@ -2653,6 +2625,21 @@ section("what the third round changed");
     // is right, because it IS one.
     ["pairing.tripwire", "the six digits"],
     ["verification.tripwire", "the six digits"],
+    // §7.5.4, 31.12.2026: Hannu read these five and approved them, EN and FI.
+    ["ending.unsaved.tell", "your friends"],
+    ["ending.unsaved.other", "the chats whose 8 words were not saved"],
+    ["here.silent", "the 8 words"],
+    // Part 6, approved with them.
+    ["product.what.1", "the chats and contacts"],
+    ["product.what.2", "the chats"],
+    ["keep.what", "the 8 words"],
+    ["keep.words.lead", "the 8 words"],
+    ["keep.words.once", "the 8 words"],
+    ["keep.two.lead", "two of the words"],
+    ["keep.listWhat", "the chats"],
+    ["verification.how", "the six digits"],
+    ["here.otherKeyNote", "the chats in this browser"],
+    ["roster.failure.list_unreadable", "the chats"],
   ]);
 
   const used = all.filter(([, s]) => /\b(they|them)\b/i.test(s));
@@ -2983,7 +2970,9 @@ section("what the fourth round changed");
    * the front page "Send a link" says what a person does, before there is one to name.
    * ⚠️ A list and not a pattern: a new sentence still has to come and ask.
    */
-  const atTheLink = new Set(["start.title", "product.pageDescription", "pairing.sendTitle", "pairing.linkIsOnce", "pairing.comeBack", "pairing.share", "pairing.toCode", "pairing.cancelLink"]);
+  const atTheLink = new Set(["start.title", "product.pageDescription", "pairing.sendTitle", "pairing.linkIsOnce", "pairing.comeBack", "pairing.share", "pairing.toCode", "pairing.cancelLink",
+    // The page inside another app (31.12.2026): it IS the link, and the person has just pressed it.
+    "inapp.title", "inapp.what", "inapp.first", "inapp.copy"]);
   const unnamed = linky.filter(([path, s]) => !/invite link/i.test(s) && !atTheLink.has(path));
   const spent = [...atTheLink].filter((path) => !linky.some(([p, s]) => p === path && !/invite link/i.test(s)));
   equal("⚠️ and no exemption outlives the sentence it was given to", spent.join(" "), "");

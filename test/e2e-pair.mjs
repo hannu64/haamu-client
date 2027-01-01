@@ -1026,7 +1026,8 @@ async function initiatorDiscardedAfterPublishing(storage) {
 function lossyPost(inner, match, { times = 1, delivered = true, before = null } = {}) {
   let left = times;
   let armed = before;
-  const counts = { sent: 0, dropped: 0 };
+  // `taken` is what the server said yes to. A request it refuses was sent and changed nothing.
+  const counts = { sent: 0, dropped: 0, taken: 0 };
   return {
     ...inner,
     counts,
@@ -1048,11 +1049,14 @@ function lossyPost(inner, match, { times = 1, delivered = true, before = null } 
         // answer — it got one. Counting the arming rather than the loss made the
         // stranger test read as a dropped 409, which is a thing that cannot happen.
         await inner.post(path, body, opts);
+        counts.taken++;
         counts.dropped++;
         throw new NetworkError(`POST ${path}: answer lost`);
       }
       counts.sent++;
-      return await inner.post(path, body, opts);
+      const answer = await inner.post(path, body, opts);
+      counts.taken++;
+      return answer;
     },
   };
 }
@@ -1130,7 +1134,11 @@ section("§3.4.1b rule 10 — a write whose answer was lost (0.9.20)");
   const { i, j } = await pairThrough({ iApi });
 
   equal("a reveal whose answer was lost still pairs (§3.3)", hex(i.channelRoot), hex(j.channelRoot));
-  equal("⭐⭐ and `i_pub` was published exactly once", iApi.counts.sent, 1);
+  // ⚠️ WHAT THE SERVER TOOK, NOT WHAT WAS SENT. The joiner needs only the first reveal, and on a busy machine it
+  // finishes and spends the session before I asks whether its own had arrived. Then a second one is sent and
+  // refused, which since 0.9.36 is how I learns that J has the chat (seen 31.12.2026, once in seven runs).
+  equal("⭐⭐ and `i_pub` was published exactly once", iApi.counts.taken, 1);
+  check("and the loss really happened", iApi.counts.dropped === 1);
   check("the joiner still opens the commitment", !j.tripwire.raised);
 }
 

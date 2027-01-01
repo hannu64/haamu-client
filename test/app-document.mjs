@@ -282,8 +282,8 @@ section("§7.8 step 2a — every ending in `app/app.js` hands the plan across th
   );
   check(
     "⚠️ and `planFor` is what builds it, from the vault rather than by hand",
-    /async function planFor\b[^]*?vault\.planEnding\(\)/.test(app),
-    "planFor delegates to the vault"
+    /async function planFor\(going, \{ thorough, forGood = isUnsaved\(going\) \}\)[^]*?vault\.planEnding\(\{ forGood \}\)/.test(app),
+    "planFor delegates to the vault, and tells it when nothing can open the identity again (§7.5.4 rule 18)"
   );
 
   // ⭐ The guard on the guard, second: every pattern above must still recognise the
@@ -362,7 +362,7 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
   );
   check(
     "⛔⛔ and the control itself refuses, so hiding it is not the only defence",
-    /\$\("menu-create"\)\.addEventListener\([^]*?if \(GATED\.has\(shownScreen\)\) return;/.test(appCode),
+    /\$\("menu-create"\)\.addEventListener\([^]*?if \(GATED\.has\(shownScreen\) \|\| dormant \|\| ghostInert\) return;/.test(appCode),
     "menu-create returns early on a gated screen"
   );
 
@@ -374,14 +374,20 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
     const leads = new Map([...table.matchAll(/^  "?([a-z-]+)"?: (.*)$/gm)].map((m) => [m[1], m[2]]));
     const screens = [...appCode.match(/const SCREENS = \[([^]*?)\n\];/)[1].matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
     equal("the name in the bar says for every screen where it leads", [...leads.keys()].sort().join(), [...screens].sort().join());
-    for (const id of ["covered", "working", "progress", "verify", "duplicate", "dormant"])
+    for (const id of ["covered", "working", "verify", "duplicate", "dormant"])
       check(`⛔ and on #${id} it leads nowhere`, /^null,/.test(leads.get(id) ?? ""), leads.get(id));
     check(
       "⛔⛔ and on the PIN screen it leads only where the screen itself offers a way back",
-      /const brandLeads = \(id\) => \(id === "pin-set" && !pinBack \? null : BRAND_LEADS\[id\]\);/.test(appCode) &&
+      /if \(id === "pin-set" && !pinBack\) return null;/.test(appCode) &&
         /show\("pin-set-cancel", Boolean\(pinBack\)\);/.test(appCode) &&
         /pinBack = isGhost\(\) && !\(await session\.ghost\.channel\(\)\) \? leaveGhost : null;/.test(appCode),
       "with a PIN: back to the list; in a Ghost session with no chat: back to the start; else none"
+    );
+    // §7.5.4 rule 19: a browser that remembers carries the pairing on beside the list. Anywhere else the pairing needs its page.
+    check(
+      "⛔⛔ and from a pairing only where the browser goes on with it by itself",
+      /if \(id === "progress" && !session\?\.remembered\) return null;\n\s*return BRAND_LEADS\[id\];/.test(appCode),
+      "progress leads to the list only with session.remembered"
     );
     check(
       "⛔ and a plain press never loads the page again, which would lose an invite link or an open KEY",
@@ -411,6 +417,12 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
     "⛔⛔⛔ and it is disjoint from `GATED` — no cover may be raised over a cover",
     !/const COVERABLE = new Set\(\[[^\]]*"(covered|pin-set)"/.test(appCode),
     "COVERABLE ∩ GATED = ∅"
+  );
+  check(
+    "⛔⛔⛔ nor is the help in the menu a way round a gate (D-216)",
+    /const HELPED = new Set\(\["home", "chat", "progress", "verify"\]\)/.test(appCode) && /show\("menu-help", HELPED\.has\(id\)\)/.test(appCode) &&
+      /\$\("menu-how"\)[^]{0,80}if \(HELPED\.has\(shownScreen\)/.test(appCode),
+    "HELPED ∩ GATED = ∅, hidden and refused over the same set"
   );
   /**
    * ⛔⛔⛔ THESE TWO PINNED `session?.pinRecord` AND BOTH WENT RED THE DAY §4.3 GREW A
@@ -451,7 +463,7 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
   );
   check(
     "⭐ the PIN lead is rendered by `prose`, so D-110's threshold disclosure is a control",
-    /prose\("pin-set-lead", copy\.pin\.lead\)/.test(appCode),
+    /prose\("pin-set-lead", (offer \? copy\.pin\.withOne : )?copy\.pin\.lead\)/.test(appCode),
     "#pin-set-lead goes through prose()"
   );
   // ⚠️ `prose()` APPENDS THE PANEL AS A SIBLING OF THE PARAGRAPH, so its host may not be
@@ -532,8 +544,10 @@ section("§4.3 — the lock is reachable, and locking still deletes nothing (D-1
    * and a pattern that could not tell them apart would ban the correct line.
    */
   const CLEARS = /endSession|clearEverything|clearFor\(|endHere\(|deleteAll|\.clear\(/;
-  const body = app.split("async function lockNow(reason) {")[1]?.split("\n}")[0] ?? "";
-  check("⚠️ `lockNow`'s body is found, and it is the whole function", body.includes('only("enter")'), `${body.length} characters`);
+  // Three functions since §7.5.4: the lock, the closing it shares with "Open with another KEY", and the screen both end on.
+  const part = (head) => app.split(head)[1]?.split("\n}")[0] ?? "";
+  const body = ["async function lockNow(reason) {", "async function closeSession() {", "function toKeyScreen(note) {"].map(part).join("\n");
+  check("⚠️ `lockNow`'s body is found, and it is the whole path to the KEY screen", body.includes("closeSession()") && body.includes("overwriteKeys(") && body.includes('only("enter")'), `${body.length} characters`);
   equal(
     "⛔⛔⛔ locking clears no store — this is the whole difference between a lock and an ending",
     (body.match(CLEARS) ?? []).join(""),
@@ -1002,7 +1016,7 @@ section("§2.1.1 — the pasted field is cleared as soon as it is read, not once
   check(
     "⚠️ and `keep` is granted to the short code alone",
     /no\(copy\.openLink\.codeShort\(chars\), true\)/.test(src) &&
-      (src.match(/, true\)/g) ?? []).length === 1,
+      (src.match(/\bno\([^;]*, true\)/g) ?? []).length === 1,
     "exactly one `keep`"
   );
 
@@ -1495,8 +1509,8 @@ section("a panel a person may close is decided by the panel's own shape (D-185, 
   equal(
     "⭐⭐ the panels a person may close, pinned — a change here has to be a decision",
     closable.join(" "),
-    "closing ghostbusy linkbusy memo nocensus not-durable ownlink rename role",
-    "9 informational panels. Anything added or removed is a product decision, not a diff."
+    "closing ghostbusy kept keptelsewhere linkbusy memo nocensus not-durable ownlink pairing-over rename role",
+    "12 informational panels. Anything added or removed is a product decision, not a diff."
   );
   equal(
     "⛔⛔ no alarm is among them — an alarm you can swipe away is one people learn to swipe away",
@@ -1505,16 +1519,16 @@ section("a panel a person may close is decided by the panel's own shape (D-185, 
     "6 alarms; these stand until their cause is gone"
   );
   equal(
-    "⚠️ and the three that carry their own buttons keep them as the way out",
+    "⚠️ and the four that carry their own buttons keep them as the way out",
     [...shape].filter(([, k]) => k === "acts").map(([id]) => id).sort().join(" "),
-    "inflight quarantine resume",
+    "inflight notsaved quarantine resume",
     "a panel offering a decision must not also offer a way to not make it"
   );
   equal(
     "⭐ the three classes are a partition — every panel this product can raise is in exactly one",
     String(shape.size),
-    String(closable.length + 6 + 3),
-    "18 distinct panels from 19 call sites; `ghostbusy` is raised twice"
+    String(closable.length + 6 + 4),
+    "19 distinct panels from 20 call sites; `ghostbusy` is raised twice"
   );
 
   // ⚠️⚠️ THE CANARY. This whole section is a set of patterns over source text, and a
@@ -1644,8 +1658,8 @@ section("D-187 — every screen has a name, and the steps say themselves out lou
   const app = code("../app/app.js");
   const css = read("../app/app.css");
 
-  // ── the seven screens that had no heading ──────────────────────────────────
-  const NEEDED = ["gate", "keep", "how", "setup", "write", "confirm", "enter", "progress", "verify"];
+  // ── the screens that had no heading ────────────────────────────────────────
+  const NEEDED = ["gate", "inapp", "how", "enter", "progress", "verify"];
   for (const id of NEEDED) {
     check(
       `#${id} has a heading of its own`,
@@ -1709,11 +1723,8 @@ section("D-187 — every screen has a name, and the steps say themselves out lou
   // ── the headings are copy, in both languages, not markup ───────────────────
   for (const [id, path] of [
     ["gate-title", "copy.start.title"],
-    ["keep-title", "copy.keep.title"],
+    ["inapp-title", "copy.inapp.title"],
     ["how-title", "copy.product.title"],
-    ["setup-title", "copy.phrase.chooseTitle"],
-    ["write-title", "copy.phrase.writeTitle"],
-    ["confirm-title", "copy.phrase.confirmTitle"],
     ["enter-title", "copy.unlock.title"],
     ["progress-title", "copy.pairing.title"],
     ["verify-title", "copy.verification.title"],
@@ -1803,8 +1814,8 @@ section("§7.5 — the rules that live in the app rather than in the wrapper");
    */
   check(
     "⛔ the ordinary ending deletes §7.5's record by name",
-    /vault\.unlock\.forget\(going\.recordScope\)/.test(app),
-    "endSession cannot reach it — nothing in UNLOCK opens under local_key"
+    /await going\.vault\.endSession\(prepared\);/.test(app) && /db\.deleteAll\(\[\.\.\.plan, \[UNLOCK, \[scope\]\]\]/.test(read("../src/storage/vault.js")),
+    "nothing in UNLOCK opens under local_key, so the vault names it, in the same transaction as the rows"
   );
   check(
     "⚠️ and `UNLOCK` is absent from the list the ending WALKS, for that reason",
@@ -1890,8 +1901,14 @@ section("§7.5 — the rules that live in the app rather than in the wrapper");
   check(
     "⛔ Ghost mode is never offered §7.5",
     /async function quickOfferDue\(\) \{\s*if \(isGhost\(\)/.test(app) &&
-      /const possible = !isGhost\(\) && passkeyFlow\.available\(\)/.test(app),
+      /const possible = !isGhost\(\)[^;]*&& passkeyFlow\.available\(\)/.test(app),
     "§7.6 leaves nothing behind; a listed passkey is something left behind"
+  );
+  check(
+    "⛔ nor is a browser that holds the KEY itself (§7.5.4 rule 13): there it is a PIN or nothing",
+    /async function quickOfferDue\(\) \{\s*if \([^)]*\(?[^{]*session\.remembered\) return false;/.test(app) &&
+      /const possible = [^;]*!session\??\.remembered/.test(app),
+    "one question less, and a passkey would protect nothing that the browser does not give away already"
   );
 
   // ⚠️⚠️ THE CANARY. Every check above is a pattern over source text, and a pattern that
@@ -1943,8 +1960,8 @@ section("§7.5 — the rules that live in the app rather than in the wrapper");
   // a deletion rather than a new stored state.
   check(
     "⛔ the PIN is demanded only where there is no other answer either",
-    /!session\.pinRecord && !session\.quickOn\) \{\s*await showPinSet\(openHome\);/.test(app),
-    "§4.3's second tier asks a question, and it has two right answers"
+    /!session\.pinRecord && !session\.quickOn && !session\.remembered\) \{\s*await showPinSet\(openHome\);/.test(app),
+    "§4.3's second tier asks a question, and it has two right answers; §7.5.4 rule 13 demands none"
   );
 
   /**
@@ -2191,167 +2208,72 @@ section("§7.5 — the rules that live in the app rather than in the wrapper");
   );
 }
 
-// ═══════════════════ §7.4 / D-202 — the regeneration cap outlived the setup it counted
+// ═══════════════════ §7.5.4 — the KEY is drawn, not chosen, and a chat starts with one press
 
 /**
- * ⭐⭐⭐⭐ THE FAULT WAS A COUNTER WHOSE LIFETIME NOBODY HAD NAMED. §7.4 caps regeneration
- * at "60 candidates in the life of ONE SETUP"; `lpm.candidate-sets` counted the life of
- * the BROWSER, because nothing ever ended a setup. Entering the KEY-choosing screen
- * spends a set, so the tenth visit ever — not the tenth re-roll — armed it, and from
- * then on that browser could never make a KEY again.
- *
- * ⭐⭐⭐⭐ AND WHAT MADE IT UNREPORTABLE WAS THE REFUSAL, NOT THE COUNTER. `newCandidateSet`
- * returned BEFORE `renderCandidates()`, so the screen kept the labels of three controls
- * that no longer did anything and never wrote the one sentence that would have said why.
- * Hannu met it in Opera, correctly read it as something surviving that should not have,
- * and reasonably guessed Ghost mode — which had nothing to do with it.
- *
- * ➡️ **A REFUSAL THAT RETURNS BEFORE THE PAINT IS A REFUSAL NOBODY IS TOLD ABOUT.**
+ * The chooser of six KEYs, its ten sets and the full retype are gone (step B, 31.12.2026). D-202's fault was in the counter of
+ * those sets, and with the sets the counter goes too: what is checked is that neither is left behind.
  */
 {
   const app = code("../app/app.js");
   const html = read("../app/index.html");
-  const fi = read("../src/ui/copy.fi.js");
 
-  section("§7.4 / D-202 — the cap belongs to one setup, and says so when it is spent");
+  section("§7.5.4 — the KEY is drawn, not chosen, and a chat starts with one press");
 
-  const newSet = app.match(/function newCandidateSet\(\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
-
+  for (const id of ["keep", "setup", "write", "confirm", "pasted", "candidates", "cap-gone", "retype"])
+    check(`   #${id} is gone from the document`, !new RegExp(`id="${id}"`).test(html));
   check(
-    "⭐⭐⭐⭐ the cap still paints — a refusal that returns before the paint is never read",
-    newSet !== "" && /return renderCandidates\(\);/.test(newSet) && !/\breturn;/.test(newSet),
-    "newCandidateSet must reach renderCandidates on BOTH branches"
+    "⚠️ both counters of the old chooser are removed from a browser that still has one, and never read",
+    ["candidate", "setup"].every((k) => app.includes(`localStorage.removeItem("lpm.${k}-sets");`)) &&
+      !/getItem\("lpm\.(setup|candidate)-sets"\)/.test(app),
+    "old names in a browser say that haamu was used there"
   );
-
-  /**
-   * ⛔⛔ §7.4's UNIT IS ONE SETUP, AND THIS IS THE LINE THAT ENDS ONE. It is inside the
-   * `roster.create` callback deliberately: `withIdentity` swallows its own failures onto
-   * the KEY screen, so a clear after the await would also spend the cap for a setup that
-   * never happened.
-   */
   check(
-    "⛔⛔ a setup that finishes is the only thing that ends the cap's life",
-    /const setupIsOver = \(\) => localStorage\.removeItem\(SETS_KEY\);/.test(app) &&
-      /await s\.roster\.create\(\);\s*setupIsOver\(\);/.test(app),
-    "the clear belongs beside roster.create(), inside the callback"
-  );
-
-  check(
-    "⚠️ and NOT when the flow is merely left — §7.4 says the count survives a reload",
-    (app.match(/\bsetupIsOver\(\);/g) ?? []).length === 1,
-    "exactly one caller — abandoning the screen, going back, and reloading all keep the count"
-  );
-
-  /**
-   * ⛔⛔⛔ THE OLD KEY IS RETIRED, NOT REUSED, AND THAT IS THE WHOLE MIGRATION. It held a
-   * different quantity. Reading it under the new meaning would leave every browser that
-   * is already at the cap bricked for ever, because the only thing that clears the new
-   * counter is a setup that finishes — the one act those browsers cannot perform.
-   */
-  check(
-    "⛔⛔⛔ the browser-lifetime counter is retired and never read again",
-    /const SETS_KEY = "lpm\.setup-sets";/.test(app) &&
-      /localStorage\.removeItem\("lpm\.candidate-sets"\)/.test(app) &&
-      !/getItem\("lpm\.candidate-sets"\)/.test(app),
-    "a new name for a new quantity, and the old value removed"
-  );
-
-  check(
-    "⚠️ and the retirement is guarded, like theme-boot and lang-boot — a throw here is a dead app",
-    /try \{\s*localStorage\.removeItem\("lpm\.candidate-sets"\);\s*\} catch/.test(app),
+    "⚠️ and that is guarded: a throw at module load is a dead app",
+    /try \{\s*localStorage\.removeItem\("lpm\.candidate-sets"\);\s*localStorage\.removeItem\("lpm\.setup-sets"\);\s*\} catch/.test(app),
     "module-load storage access must not be able to kill the document"
   );
 
-  /**
-   * ⭐⭐⭐⭐ THE TWO CAP STATES ARE NOT ONE STATE. At the cap WITH candidates on the screen
-   * there is still a choice and `capReached` is true. At the cap with NONE — a reload,
-   * because §7.4 requires the COUNT to survive one and the candidates must not, since
-   * persisting them would write a KEY to the disk in clear — every control is dead and
-   * `capReached` opens *"Pick one of these"* at an empty box.
-   */
+  // Rule 1: the name of the store row and the hint are the only two things that say "somebody was here" before anything opens.
   check(
-    "⭐⭐⭐⭐ the empty cap is told apart from the full one, by what is on the screen",
-    /const stuck = candidates\.length === 0;/.test(app) &&
-      /show\("cap-gone-row", stuck\);/.test(app) &&
-      /show\("setup-actions", !stuck\);/.test(app) &&
-      /show\("setup-foot", !stuck\);/.test(app),
-    "the state is read from the candidates, not remembered in a flag"
+    "⛔⛔ the hint holds no secret: it is one fixed character under one name",
+    /const HINT = "lpm\.remembered";/.test(app) && /localStorage\.setItem\(HINT, "1"\)/.test(app) && (app.match(/setItem\(HINT/g) ?? []).length === 1,
+    "§7.5.4: a hint that nobody trusts, only a reason to look"
+  );
+  check(
+    "⛔⛔ and the 8 words are never written to a console, an address or a page by this file",
+    !/console\.[a-z]+\([^)]*phrase/i.test(app) && !/location\.[a-z]+\([^)]*phrase/i.test(app),
+    "§7.2"
   );
 
-  check(
-    "⚠️⚠️ and the chooser cannot choose what is not there — disabled AND guarded",
-    /\$\("chosen"\)\.disabled = stuck;/.test(app) &&
-      /chosenPhrase = candidates\[Number\(picked\?\.value \?\? 0\)\];\s*if \(!chosenPhrase\) return;/.test(app),
-    "hidden is not disabled: a hidden control is still reachable by keyboard"
-  );
-
-  // §7.4: "the same cap applies" to the 10-word phrase. It stayed pressable and inert.
-  check(
-    "⚠️ the escape hatch closes with the cap it escapes, and looks closed",
-    /\$\("longer"\)\.disabled = left <= 0;/.test(app),
-    "§7.4 — the same cap applies to the longer KEY"
-  );
-
-  /**
-   * ⚠️⚠️ THE ONLY CLEARING IN THIS CLIENT THAT RUNS WITH NO IDENTITY OPEN, which is why it
-   * cannot go through `endHere`: §7.8's six steps end a SESSION, and there is none. What
-   * is left is step 5's navigation, which was always the part doing the work.
-   *
-   * ⭐ `ending.confirm` is deliberately NOT shown with it — that warning is about losing
-   * YOUR messages, and this person has none. A warning naming a loss that cannot happen
-   * is how a real warning stops being read.
-   */
-  const capOut = app.match(/\$\("cap-gone-go"\)\.addEventListener\([\s\S]*?\n\}\);/)?.[0] ?? "";
-  check(
-    "⚠️⚠️ the way out asks first, in the words of the loss it actually causes",
-    /if \(!confirm\(copy\.ending\.thoroughConfirm\)\) return;/.test(capOut) &&
-      !/copy\.ending\.confirm\b/.test(capOut),
-    "§7.3.2 rule 4 — Clear-Site-Data takes another KEY's records and the rollback mark"
-  );
-
-  check(
-    "⛔ and it leaves by §7.8 step 5's route — `replace`, never `assign`, never a link",
-    /location\.replace\(endings\.ENDED_PATH_THOROUGH\);/.test(capOut) &&
-      !/location\.assign|<a /.test(capOut),
-    "§7.8 step 5"
-  );
-
-  /**
-   * ⭐⭐ D-201 HOLDING ON A THIRD SCREEN. §7.5's shortcut was a line of underlined text
-   * here while it was a full button on the front page and on the cover — Hannu could not
-   * find it the day after it shipped. It is a button now, and it is SECONDARY, because
-   * the accent belongs to the control the field above it feeds and `#phrase-in` feeds
-   * `#unlock`. An accent here is exactly the fault he reported from the cover.
-   */
   check(
     "⭐⭐ the KEY screen's shortcut is a button, like the same act on the other two screens",
     /<div class="choices hidden" id="quick-row">/.test(html) &&
       /<button id="quick-go" class="secondary"><\/button>/.test(html),
-    "one act, one shape"
+    "D-201: one act, one shape"
   );
-
   check(
     "⛔⛔ and it is never the accented one — the KEY field above it feeds Open",
     !/id="quick-go"[^>]*class="[^"]*\bchoice\b/.test(html) && /<button id="unlock"><\/button>/.test(html),
     "D-201 — the accent belongs to the control the field above it feeds"
   );
+}
 
-  for (const id of ["cap-gone-row", "cap-gone", "cap-gone-go", "setup-actions", "setup-foot", "quick-row", "quick-go"])
-    check(`   #${id} is in the document`, new RegExp(`id="${id}"`).test(html));
+section("D-215 — what is secret does not go to the browser's own helpers");
 
-  check(
-    "⚠️ both new sentences reach a Finnish reader too",
-    /"phrase\.capGone":/.test(fi) && /"phrase\.capGoneControl":/.test(fi),
-    "D-154"
+{
+  const html = read("../app/index.html");
+  const secret = ["words-list", "link", "code-text", "code-spell"];
+  equal(
+    "⛔⛔ the translator gets neither the KEY nor the link, and cannot show other words than the KEY",
+    secret.filter((id) => !new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]* translate="no"`).test(html)).join(" "),
+    ""
   );
-
-  // ⚠️⚠️ THE CANARY — a pattern that stops matching passes silently for ever.
-  check(
-    "⚠️⚠️ and these patterns still refuse the shapes they exist to refuse",
-    /\breturn;/.test("function newCandidateSet() { if (spent) return; useASet(); }") &&
-      /getItem\("lpm\.candidate-sets"\)/.test('const n = localStorage.getItem("lpm.candidate-sets");') &&
-      !/const stuck = candidates\.length === 0;/.test("let stuck = false;"),
-    "the bare return, the old key read back, and a remembered flag"
+  const typed = [...html.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]).filter((x) => /id="(phrase-in|panic-phrase|two-a|two-b|paste-link)"/.test(x));
+  equal(
+    "⛔ and the spelling checker gets none of the fields where a KEY, its words or a link is typed",
+    `${typed.length} ${typed.filter((x) => !/spellcheck="false"/.test(x) || !/autocomplete="off"/.test(x)).length}`,
+    "5 0"
   );
 }
 

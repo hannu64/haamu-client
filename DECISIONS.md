@@ -5546,9 +5546,41 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-217. ⭐⭐⭐ The outside review of the finished code: nineteen faults that our own checks had not met
+
+**2027-01-01.** One review by an outside model before the release (Hannu's yes). `gpt-6.2-sol` said *"Do not release this build as it is"*, with 16 findings. Each was looked up in the code, and what
+could happen was first made to happen in a real browser (`reviews/step_b_code_review_triage_2027-01-01.md`). **Goes live with deploy #41.**
+
+- ⛔ **Older than step B, and in the live version until deploy #41.** A message that the browser could not store at first was taken for stored at the next reading, and the server deleted the only copy. A message that had gone
+  out was called "not sent" when the browser could not store it. A tab that stayed open kept its messages for longer than a day. A link that does not work took the person's own unfinished link away with it. A friend
+  whose claim had never arrived carried on with a pairing that was somebody else's by now. The last page said "every tab" with a tab still open.
+- **New with step B.** A tab that had stepped aside before there was a PIN took over without asking for it. "Delete my chats from this browser", pressed in a tab that showed an old damaged record, took the
+  new chats that another tab had begun. A save that had not finished waited when the next opening was for a link. The rest is in the triage.
+- **A day is a day while haamu stays open**: expired messages go when the page comes to the screen, and every five minutes while it is there.
+- **A deletion waits for a save that is on its way** (found by me an hour before the review, in the same place where it then looked).
+- ➡️ **A NOTE THAT SAYS "DONE" IS WRITTEN AFTER THE THING IS DONE.** Five of the nineteen are this one fault: the id noted before the message was stored, the hold counted after it was given back, the record
+  taken for a claim that had only been prepared, the slot cleared by somebody who had never filled it, the PIN remembered from before it was set.
+- ➡️ **A check walks the way that its writer had in mind.** Nine of them needed two tabs, a second friend, or a store that refuses once. All are journeys now.
+- Guards: twelve new journeys in `probe-remembered-browser.mjs` (`behindpin` to `savelater`), `test/tabs.mjs`, `test/savelist.mjs`, and 14 more rules in `step-b/mutweb.py`.
+
+### D-216. ⭐ The help is in the menu of a chat too
+
+**2027-01-01.** Hannu, testing: *"If the user needs instructions he/she would need to logout from haamu to read them."* He was right. "How haamu works" stood only at the bottom of the
+front page, and nobody sees the front page with a chat open. **Goes live with deploy #41.**
+
+- **"How haamu works" is in the ⋮ menu** in a chat, in the list of chats, while a friend is waited for, and at the six digits. "Close" goes back to exactly where the person was. The chat
+  goes on behind it, and what came meanwhile is there, with the newest on the screen.
+- **It is not in the menu of the front page** (which has its own link) **or of the cover.** A person behind a PIN is asked for the PIN, and a page that opens over the cover would be a way past it
+  to test at every later change.
+- **The short text opens first, and "Read more" opens the long page in a new tab.** A page that replaced the app would take the person out of the chat, which is the fault that was reported.
+- **The other two links stay where they were.** "Delete all my chats" stands at the bottom of the list already. Ghost mode is another way to start, and not something to do from inside a chat; the help
+  says what it is.
+- ➡️ **A help that is reached only from outside is read only by those who do not need it yet.**
+- Guards: `test/app-document.mjs`, the journey `help` of `probe-remembered-browser.mjs`, and three rules in `step-b/mutweb.py`.
+
 ### D-215. ⭐⭐ "Keep this chat?": asked once, when there is something to lose
 
-**2027-01-01.** Part 6 of the easier start. The browser has held the 8 words since D-213, and now the person can take them out of it. **Not live.**
+**2027-01-01.** Part 6 of the easier start. The browser has held the 8 words since D-213, and now the person can take them out of it. **Goes live with deploy #41.**
 
 - **The question comes when both have written.** Before that there is nothing to keep, and a question about 8 secret words in an empty chat is the setup page that this work took
   away. After "Not now" the chat does not ask again. The list keeps a box and the menu a line (Hannu, 31.12.2026).
@@ -5588,7 +5620,7 @@ fault.
 ### D-213. ⭐⭐ Start and Join without a KEY: this browser remembers, and says so when it cannot
 
 **2026-12-31.** Part 5 of the easier start. "Start a private chat" and "Join the chat" make the 8 words themselves and show nothing. The browser holds them, and the next
-visit opens the chats. The three-card choice, the six KEYs to pick from, and typing the KEY back are gone from the app. **Not live**: the page that shows the words to
+visit opens the chats. The three-card choice, the six KEYs to pick from, and typing the KEY back are gone from the app. **It went live with deploy #41, not before**: the page that shows the words to
 the person is part 6, and nothing of this goes out before it.
 
 - **"Nobody has been here", "here, and it does not open" and "no answer" are three answers**, and only the first may show a newcomer's page. The other two say that nothing

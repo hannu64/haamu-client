@@ -35,7 +35,7 @@
 // passphrase, bypassing §11's locked-device row entirely.
 
 import { b64uDecode, b64uEncode } from "../crypto/b64u.js";
-import { CONVERSATION, DURABLE } from "../storage/db.js";
+import { CONVERSATION, DURABLE, WriteConflict } from "../storage/db.js";
 import { identityDigest } from "../storage/vault.js";
 import * as epochs from "../protocol/epoch.js";
 import * as passphrase from "../protocol/passphrase.js";
@@ -71,6 +71,16 @@ import { sha256 } from "../crypto/hash.js";
  *                   everyone behind this address
  *   storage_full    §9.3: the server is at its ceiling and refuses new writes
  *   server_state    anything else the server refused
+ *
+ * And three that only a list kept in this browser can raise (§7.5.4 rules 7 and 8). ⚠️ They have no
+ * sentence yet and nothing a person can press reaches them; `test/copy.mjs` goes red on the day
+ * something does:
+ *
+ *   list_unreadable  the list is here and does not open. ⛔ It is the only copy, so this is a loss and
+ *                    is never treated as "no list yet"
+ *   list_gone        this document had the list open and it is not in the browser any more, nor was it
+ *                    saved: another tab ended this identity. ⛔ Nothing may put it back (§7.5.4 rule 17)
+ *   list_not_stored  the browser did not take the change. The list is as it was before
  */
 export class RosterFailure extends Error {
   constructor(reason, message, cause, skew) {
@@ -106,6 +116,9 @@ export const USER_CHECK = "user_check"; // 5. "check for changes made elsewhere"
 // schedule, so §7.3.3's actual promise is untouched. Polling remains forbidden.
 export const INVITE_CREATED = "invite_created"; // 6. a link was made (§3.4.1c rule 5)
 export const LINK_OPENED = "link_opened"; // 7. a link this device cannot place was opened
+// 8, for a remembered browser only (§7.5.4 rule 10): the person asked for the list to be saved. The one
+// occasion on which a list that lives in this browser may meet the server.
+export const SAVE = "save";
 
 const OCCASIONS = new Set([
   SETUP,
@@ -115,6 +128,7 @@ const OCCASIONS = new Set([
   USER_CHECK,
   INVITE_CREATED,
   LINK_OPENED,
+  SAVE,
 ]);
 
 /** §7.3.3 case 5: "rate-limited to at most one per hour". */
@@ -122,6 +136,31 @@ export const USER_CHECK_INTERVAL_S = 3600;
 
 /** §7.3.1: how many times a 409 is worth merging and retrying before giving up. */
 export const MAX_CAS_ATTEMPTS = 4;
+
+/**
+ * Who answers for the list (§7.5.4 rule 7). One at a time, and never both.
+ *
+ * `SERVER` is §7.3 as written. `LOCAL` is a remembered browser before the person saves the eight words:
+ * the list exists in this browser and nowhere else, and the server is neither given one nor asked for one.
+ */
+export const SERVER = "server";
+export const LOCAL = "local";
+
+/**
+ * How many times a change to the local list is applied again after another tab got there first.
+ *
+ * ⚠️ HIGHER THAN THE SERVER'S FOUR, AND IT COSTS NOTHING. Every conflict here means that another tab's
+ * change went IN, so somebody always gets on; one round is a read, a seal and a write in this browser. Four
+ * rounds were enough for people and not for two tabs that write at the same moment again and again.
+ */
+export const MAX_LOCAL_ATTEMPTS = 64;
+
+/**
+ * How many times one save goes round because the list was changed meanwhile, here or on another device.
+ * Two are ordinary (the list, then what was added while it was on its way). Whatever is left undone waits for
+ * the next try, and nothing is lost by stopping.
+ */
+export const MAX_SAVE_ROUNDS = 12;
 
 /**
  * Derive everything a passphrase yields (§7.2). No network, no storage.
@@ -251,6 +290,10 @@ export function openRoster({
    */
   let baselineObserved = false;
   const warnings = [];
+  /** §7.5.4 rule 7. Decided by what `load()` finds, or by `createLocal()`; never by a caller's flag. */
+  let authority = SERVER;
+  /** Whether a save has begun and not finished (§7.5.4 rule 10). Read from the record, like the list. */
+  let saving = false;
 
   /**
    * §7.3.3's access rule, as code.
@@ -279,6 +322,12 @@ export function openRoster({
   // ------------------------------------------------------------ the network
 
   async function call(method, value, reason) {
+    // ⛔⛔ THE ONE LINE THAT KEEPS §7.5.4 RULE 7, AND IT IS HERE BECAUSE EVERY REQUEST PASSES HERE.
+    // Asking is refused too, not only creating: a `GET` would show the server a `roster_id` that
+    // owns nothing there, and its 404 would tell this person that their KEY does not exist.
+    if (authority === LOCAL && reason !== SAVE) {
+      throw new RosterFailure("access_rule", "§7.5.4 rule 7: until it is saved, this list has no business with the server");
+    }
     touch(reason);
     const path = `/api/roster/${b64uEncode(keys.rosterId)}`;
     const bodyBytes = value === undefined ? undefined : signing.encodeBody(value);
@@ -296,6 +345,25 @@ export function openRoster({
       return await api.signed(method, path, { bodyBytes, authorization });
     } catch (err) {
       throw describeFailure(err);
+    }
+  }
+
+  /**
+   * `POST`: put this identity's first list on the server.
+   *
+   * §5.1's two-round-trip dance, as everywhere: ask, and pay only when the server says what it
+   * wants. Here the server always wants it, because a create is never idempotent — but the client
+   * asking first keeps one shape for every creation path.
+   */
+  async function post(blob, reason) {
+    const body = { pow: "", blob };
+    try {
+      await call("POST", body, reason);
+    } catch (err) {
+      if (err?.cause?.code !== "pow_required") throw err;
+      const challenge = await api.powChallenge();
+      body.pow = await pow.solve(challenge.challenge, challenge.bits);
+      await call("POST", body, reason);
     }
   }
 
@@ -412,7 +480,12 @@ export function openRoster({
     // errors. Two devices cannot produce the same sealed bytes: `sealRoster` picks a fresh
     // nonce, so "these are the bytes I sent" is an exact answer and never an approximate
     // one. What is stored is a SHA-256 prefix of them, never the blob.
-    const baseline = roster ? roster.version : hwm;
+    //
+    // ⚠️ AND A LIST THAT WAS LOCAL UNTIL NOW HAS A NUMBER OF ANOTHER KIND (§7.5.4 rule 9.6): it counted the changes
+    // in one browser, and the server's list began at 1 when it was saved. `outer` is null exactly there, and the mark
+    // that the save wrote is the number to compare with. With the local one, which is usually the higher of the two,
+    // a write by another device would pass in silence.
+    const baseline = roster && outer !== null ? roster.version : hwm;
 
     // ⭐⭐⭐⭐⭐ WHICH BASELINE ANSWERED DECIDES WHICH SENTENCE IS TRUE. A baseline this
     // document OBSERVED — it fetched, and is now fetching again — means it was there for
@@ -556,6 +629,254 @@ export function openRoster({
     return record.value;
   }
 
+  // ------------------------------------------------- the list kept in this browser
+
+  /**
+   * §7.5.4 rule 7's record, opened: `null` where there is none, otherwise
+   * `{ list, size, blob, upload, token }`.
+   *
+   * ⚠️⚠️ IT HAS A NAME OF ITS OWN AND IS NOT `.blob` WITH A MARK INSIDE IT. A `.blob` that will not open
+   * is a copy of something the server still holds, and `load()` rightly treats it as absent. This one is
+   * the only copy there is. With one name, a damaged record could not say which of the two it had been;
+   * with two, the name says it even when the contents cannot.
+   */
+  async function readLocal() {
+    const got = await storage.attempt(`${await key}.local`);
+    if (!got.found) return null;
+    try {
+      const { v, authority: who, blob, upload = null } = got.value;
+      if (!got.ours || v !== 1 || who !== LOCAL) throw new RangeError("not a record this version knows");
+      const opened = await rosters.openRoster(keys.rosterKey, b64uDecode(blob, "local roster"));
+      return { list: opened.roster, size: opened.size, blob, upload, token: got.token };
+    } catch (err) {
+      throw new RosterFailure("list_unreadable", "§7.5.4: the only copy of this list is here and does not open", err);
+    }
+  }
+
+  /**
+   * What goes into it. Sealed and padded exactly as for the server, so the disk shows no more than a cached copy does.
+   *
+   * `upload` is there from the moment a save begins until it is finished (rule 9.1): `{ blob, of, on }`, the exact bytes
+   * that are sent, the local version they were made of, and the server's number that they go on top of (0: a create).
+   * ⭐ THE BYTES AND NOT A NOTE ABOUT THEM. Every seal is different, so a try that sealed again could not tell its own
+   * earlier list, which arrived while the answer was lost, from somebody else's.
+   */
+  const localRecord = (blob, upload = null) => ({ v: 1, authority: LOCAL, blob, ...(upload ? { upload } : {}) });
+
+  /**
+   * Take over what is on disk, if it is newer than what this document holds.
+   *
+   * ⭐ HERE THE NUMBER INSIDE IS AN ORDER, which it is not between two devices: every version was made
+   * by a swap on the one before it, so there is one line of them and no forks. A read that was overtaken
+   * by this document's own write is therefore simply old, and adopting it would report the newest chat
+   * as one that disappeared.
+   *
+   * ⚠️ NO "ANOTHER DEVICE" AND NO "THE SERVER LOST THIS" FROM HERE. Whatever changed the list was a tab of
+   * this browser, and it left a tombstone for everything that it removed.
+   */
+  async function adoptLocal(held) {
+    // Before this document takes the new list, for `adopt()`'s reason: a crash in between repeats the
+    // work and loses nothing.
+    const change = await rosters.whatDisappeared(roster, held.list);
+    if (change.kind !== "none") await onDisappeared(change);
+    // Asked last, with nothing to wait for behind it: this document may have written in the meantime, and it may
+    // have finished a save. ⛔ From `SERVER` there is no way back to `LOCAL`; a late read must not make one.
+    if (roster && (authority === SERVER || held.list.version <= roster.version)) {
+      if (authority === LOCAL) saving = held.upload !== null;
+      return roster;
+    }
+    roster = held.list;
+    outer = null;
+    size = held.size;
+    authority = LOCAL;
+    saving = held.upload !== null;
+    return roster;
+  }
+
+  /**
+   * The local list as it is now, or the server's if another tab has saved it since this document looked.
+   * `null` where this document has nothing to do with a local list.
+   */
+  async function loadLocal() {
+    const held = await readLocal();
+    if (held) return adoptLocal(held);
+    return authority === LOCAL ? followSave() : null;
+  }
+
+  /**
+   * The local list is gone from under this document. Saved by another tab, or ended? The copy of the server's list
+   * says which: a save writes it in the transaction that takes the local one away, and an ending leaves neither.
+   */
+  async function followSave() {
+    const cached = await storage.attempt(`${await key}.blob`);
+    if (!cached.found) throw new RosterFailure("list_gone", "§7.5.4 rule 17: this identity was ended in this browser");
+    authority = SERVER;
+    saving = false;
+    // A copy that does not open is worth one read and no more: the server has the list.
+    if (!cached.ours) return fetch(SETUP);
+    return adopt(b64uDecode(cached.value.blob, "cached roster"), Number(cached.value.outer ?? 0));
+  }
+
+  /**
+   * One swap on the stored record, `also` in the same transaction. `null` when another tab was first, otherwise
+   * `{ token }` for the next one.
+   *
+   * ⚠️ EVERY OTHER FAILURE GETS A REASON HERE, because the browser's own (`QuotaExceededError`, an aborted
+   * transaction) say nothing to anybody, and for the only copy of a list "it was not stored" has to be said.
+   */
+  async function swapLocal(record, token, also = []) {
+    try {
+      return { token: await storage.write(`${await key}.local`, record, token, also) };
+    } catch (err) {
+      if (err instanceof WriteConflict) return null;
+      throw new RosterFailure("list_not_stored", "§7.5.4 rule 8: this browser did not store the change", err);
+    }
+  }
+
+  // ------------------------------------------------------ the save, step by step
+
+  /** Rule 9.1: `list` as it goes on top of the server's number `on`. The number inside follows the server's, never ours. */
+  async function uploadOf(list, on) {
+    const made = await sealNext({ ...list, version: on + 1 });
+    return { blob: b64uEncode(made.blob), of: list.version, on };
+  }
+
+  /**
+   * Rules 9.2 and 9.3: send, and then ask what is there. Returns what the server holds: `{ blob, number }`.
+   *
+   * ⭐ A 409 IS NOT AN ANSWER HERE, IT IS A QUESTION, and the `GET` answers it: our own bytes from a try whose answer was lost,
+   * or a list that somebody with the same words has written. Every other refusal ends this try (rule 10).
+   */
+  async function deliver(upload) {
+    let refused = null;
+    try {
+      if (upload.on === 0) await post(upload.blob, SAVE);
+      else await call("PUT", { if_match: upload.on, blob: upload.blob }, SAVE);
+    } catch (err) {
+      if (err?.reason !== "identity_exists" && err?.reason !== "conflict") refused = err;
+    }
+    if (refused?.reason === "offline") throw refused;
+    try {
+      const res = await call("GET", undefined, SAVE);
+      // A refusal can come before the server has looked at what it holds ("too many today"), and an earlier try may have landed.
+      if (refused && res.blob !== upload.blob) throw refused;
+      return { blob: res.blob, number: res.version };
+    } catch (err) {
+      throw notThere(refused ?? err);
+    }
+  }
+
+  /** ⚠️ A 404 in the middle of a save is the server's fault. `not_found` would tell the person that their KEY is wrong. */
+  const notThere = (err) =>
+    err?.reason === "not_found" ? new RosterFailure("server_state", "§7.5.4 rule 9.3: the saved list is not there", err) : err;
+
+  /**
+   * The server holds a list of this identity that is not the one just sent. Only somebody with the words can have
+   * sealed it: this person, on another device, after a save whose answer never came back. §7.3.1's merge, and the
+   * save goes on from the result.
+   */
+  async function takeIn(held, upload, seen, token) {
+    let theirs;
+    try {
+      const opened = await rosters.openRoster(keys.rosterKey, b64uDecode(seen.blob, "roster blob"));
+      theirs = opened.roster;
+      size = Math.max(size, opened.size); // §7.3: a list never gets smaller on the server, or its size would tell of a deletion
+    } catch (err) {
+      throw new RosterFailure("server_state", "§7.5.4 rule 9.3: what the server returned does not open", err);
+    }
+    // §7.3.2: it took our number `on` before, so an honest one holds something newer than that.
+    if (theirs.version <= upload.on) {
+      throw new RosterFailure("stale", `the server returned version ${theirs.version}, and it has held ${upload.on}`);
+    }
+    const merged = await rosters.mergeRosters(held.list, theirs);
+    const list = { ...merged.roster, version: held.list.version + 1 };
+    const next = await uploadOf(list, seen.number);
+    if (!(await swapLocal(localRecord(b64uEncode((await sealNext(list)).blob), next), token))) return;
+    warnings.push(...merged.warnings, { kind: "elsewhere", version: theirs.version, span: "away" });
+    if (theirs.version !== seen.number) warnings.push({ kind: "version_mismatch", inner: theirs.version, outer: seen.number });
+  }
+
+  /**
+   * Rule 9.5, the one moment in which the list changes hands. `false` when it was changed after all.
+   *
+   * ⛔ THE COMPARE IS WHAT MAKES IT SAFE: the list goes from this browser only if it is still, to the byte, the
+   * record whose contents the server was seen to hold.
+   */
+  async function switchOver(held, upload, number, token, also) {
+    const k = await key;
+    const inner = upload.on + 1;
+    const done = await swapLocal(null, token, [
+      await storage.sealed(`${k}.blob`, { blob: upload.blob, outer: number }),
+      await durable.sealed(`${k}.hwm`, inner),
+      ...also,
+    ]);
+    if (!done) return false;
+    // Another call of this same document may have followed the save already, and gone on from there.
+    if (authority === LOCAL) {
+      roster = { ...held.list, version: inner };
+      outer = number;
+      authority = SERVER;
+      saving = false;
+      baselineTrusted = true;
+      baselineObserved = true; // D-175: it has seen the list there, a moment ago
+      lastFreshness = rosters.freshness({ inner, outer: number, highWaterMark: inner });
+    }
+    return true;
+  }
+
+  async function sealNext(next) {
+    try {
+      return await rosters.sealRoster(keys.rosterKey, next, { currentSize: size });
+    } catch (err) {
+      // §7.3: at the 64 KiB limit the client refuses further channel additions
+      // and says so. Dropping old tombstones to make room is not permitted.
+      throw new RosterFailure("roster_full", err.message, err);
+    }
+  }
+
+  /** What `mutate` makes of the list this document holds, numbered and dated. */
+  async function following(mutate) {
+    // ⚠️ `mutate` MAY BE ASYNC, and one of them has to be: §7.3.1a's panic wipe
+    // tombstones every channel, and a tombstone is a `root_hash` — which is a
+    // SHA-256, which is a promise in WebCrypto. Awaiting a plain value is free,
+    // so the sync callers below are unaffected.
+    const base = current();
+    const next = rosters.pruneInvites(await mutate(structuredClone(base)), unixSeconds(), PAIRING_TTL_SECONDS);
+    next.version = base.version + 1;
+    next.written_at = unixSeconds();
+    return next;
+  }
+
+  /**
+   * §7.5.4 rule 8: every change is made to the list that is ON DISK, and stored only if that is still the one.
+   *
+   * ⛔ IT NEVER MAKES A LIST. Where there is none any more, another tab has ended this identity, and a tab that
+   * wakes up late must not bring back what the person deleted (rule 17). `createLocal()` is the one
+   * place that may write into an empty slot.
+   */
+  async function writeLocal(mutate) {
+    current();
+    for (let attempt = 0; attempt < MAX_LOCAL_ATTEMPTS; attempt++) {
+      const held = await readLocal();
+      if (!held) {
+        if (authority === LOCAL) await followSave();
+        return null; // saved meanwhile: the change is the server's list's now, see `write()`
+      }
+      await adoptLocal(held);
+      const next = await following(mutate);
+      const made = await sealNext(next);
+      // A save that is under way keeps what it has written down. It sees by itself that the list has moved on.
+      if (!(await swapLocal(localRecord(b64uEncode(made.blob), held.upload), held.token))) continue;
+      // The same guard as `adoptLocal`'s: two changes of ONE document can finish here in either order.
+      if (next.version > roster.version) {
+        roster = next;
+        size = made.size;
+      }
+      return roster;
+    }
+    throw new RosterFailure("list_not_stored", `§7.5.4 rule 8: other tabs were first ${MAX_LOCAL_ATTEMPTS} times`);
+  }
+
   // -------------------------------------------------------------- the writes
 
   /**
@@ -567,51 +888,45 @@ export function openRoster({
    * correct rather than a second chance to write stale data.
    */
   async function write(mutate, reason) {
+    if (authority === LOCAL) {
+      const kept = await writeLocal(mutate);
+      if (kept) return kept;
+      // Another tab saved the list while this change was on its way: it goes to the server like any other.
+    }
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
-      // ⚠️ `mutate` MAY BE ASYNC, and one of them has to be: §7.3.1a's panic wipe
-      // tombstones every channel, and a tombstone is a `root_hash` — which is a
-      // SHA-256, which is a promise in WebCrypto. Awaiting a plain value is free,
-      // so the sync callers below are unaffected.
-      const next = rosters.pruneInvites(
-        await mutate(structuredClone(current())),
-        unixSeconds(),
-        PAIRING_TTL_SECONDS
-      );
-      next.version = current().version + 1;
-      next.written_at = unixSeconds();
-
-      let sealed;
-      try {
-        sealed = await rosters.sealRoster(keys.rosterKey, next, { currentSize: size });
-      } catch (err) {
-        // §7.3: at the 64 KiB limit the client refuses further channel additions
-        // and says so. Dropping old tombstones to make room is not permitted.
-        throw new RosterFailure("roster_full", err.message, err);
-      }
+      // ⛔⛔ THE NUMBER BELONGS TO THE COPY AND IS TAKEN WITH IT, NOT WHEN THE REQUEST LEAVES. Sealing and
+      // noting take a few milliseconds, and another change of this same document can finish in them. Read
+      // afterwards, `outer` was that change's number: the server accepted a list made before it, and the
+      // other change was gone with no conflict and no word (31.12.2026).
+      const against = outer;
+      const next = await following(mutate);
+      const made = await sealNext(next);
 
       // ⚠️ BEFORE THE REQUEST LEAVES, because the whole failure this closes is the
       // request arriving and the answer not coming back.
-      await recordAttempt(sealed.blob);
+      await recordAttempt(made.blob);
 
       try {
-        const res = await call("PUT", { if_match: outer, blob: b64uEncode(sealed.blob) }, reason);
+        const res = await call("PUT", { if_match: against, blob: b64uEncode(made.blob) }, reason);
         roster = next;
         outer = res.version;
-        size = sealed.size;
+        size = made.size;
         // D-168: a PUT only succeeds when `if_match` was current, so this device's own
         // version is the server's — the baseline is established by the write itself.
         baselineTrusted = true;
         baselineObserved = true; // this document has now SEEN the roster (D-175)
-        await remember(sealed.blob, res.version, next.version);
+        await remember(made.blob, res.version, next.version);
         return roster;
       } catch (err) {
         if (err?.reason !== "conflict") throw err;
         // Somebody else wrote. §7.3.1: re-fetch, merge, retry — and the merge is
         // ours to do because the server cannot read either blob.
         const theirs = await fetch(CONFLICT_REFETCH);
+        const theirNumber = outer;
         const merged = await rosters.mergeRosters(next, theirs);
         warnings.push(...merged.warnings);
         roster = merged.roster;
+        outer = theirNumber; // and the merge belongs to the list it was made from, for the same reason
         reason = CONFLICT_REFETCH;
       }
     }
@@ -640,6 +955,14 @@ export function openRoster({
     },
     get outerVersion() {
       return outer;
+    },
+    /** §7.5.4 rule 7: `SERVER` or `LOCAL`. */
+    get authority() {
+      return authority;
+    },
+    /** §7.5.4 rule 10: a save has begun and has not finished. The next opening of haamu calls `promote()` again. */
+    get saving() {
+      return saving;
     },
     get freshness() {
       return lastFreshness;
@@ -691,27 +1014,20 @@ export function openRoster({
      * two identities, and no error.
      */
     async create() {
+      // §7.5.4 rule 7: this call puts an EMPTY list on the server. For an identity whose chats are in this
+      // browser that is the wrong list under the right name, so the browser is asked first.
+      if (await readLocal()) {
+        throw new RosterFailure("identity_exists", "§7.5.4 rule 7: this identity's list is in this browser");
+      }
       const fresh = rosters.emptyRoster(unixSeconds());
       const sealed = await rosters.sealRoster(keys.rosterKey, fresh, { currentSize: rosters.ROSTER_SIZE });
-      const body = { pow: "", blob: b64uEncode(sealed.blob) };
       // ⚠️ THE SAME NOTE AS `write()`'s, AND IT IS HERE BECAUSE THE RULE IS ABOUT SENDING
       // A BLOB AND NOT ABOUT WHICH METHOD SENDS IT. A create whose response is lost is
       // safe today only because a device with no high-water mark claims nothing — which is
       // an accident of another rule, not this one being obeyed. D-165: a rule kept only
       // where somebody remembered it is not kept.
       await recordAttempt(sealed.blob);
-      try {
-        // §5.1's two-round-trip dance, as everywhere: ask, and pay only when the
-        // server says what it wants. Here the server always wants it, because a
-        // create is never idempotent — but the client asking first keeps one shape
-        // for every creation path.
-        await call("POST", body, SETUP);
-      } catch (err) {
-        if (err?.cause?.code !== "pow_required") throw err;
-        const challenge = await api.powChallenge();
-        body.pow = await pow.solve(challenge.challenge, challenge.bits);
-        await call("POST", body, SETUP);
-      }
+      await post(b64uEncode(sealed.blob), SETUP);
       roster = fresh;
       outer = 1;
       size = sealed.size;
@@ -722,7 +1038,89 @@ export function openRoster({
     },
 
     /**
+     * §7.5.4 rule 7: the empty list of a new remembered identity, in this browser and nowhere else.
+     *
+     * ⛔ IT WRITES ONLY INTO AN EMPTY SLOT, and the check is part of the write. A list that is already here,
+     * its own or a copy of the server's, is somebody's chats, and starting must never replace them (rule 4).
+     *
+     * `also` is what must be stored with it or not at all: the record that lets this browser open the identity again. A list
+     * without it could never be opened, and it without a list would open nothing.
+     */
+    async createLocal({ also = [] } = {}) {
+      const cached = await storage.attempt(`${await key}.blob`);
+      const fresh = rosters.emptyRoster(unixSeconds());
+      const made = await rosters.sealRoster(keys.rosterKey, fresh, { currentSize: rosters.ROSTER_SIZE });
+      if (cached.found || !(await swapLocal(localRecord(b64uEncode(made.blob)), null, also))) {
+        throw new RosterFailure("identity_exists", "§7.5.4 rule 4: this identity already has a list in this browser");
+      }
+      roster = fresh;
+      outer = null;
+      size = made.size;
+      authority = LOCAL;
+      return roster;
+    },
+
+    /**
+     * §7.5.4 rule 9: the person asked to save. The list goes to the server, and from then on the server's is the list.
+     *
+     * ⭐⭐ THE BROWSER STAYS THE AUTHORITY UNTIL THE SERVER HAS BEEN SEEN TO HOLD EXACTLY WHAT IS HERE. So it does not
+     * matter where this stops, by a closed tab, a lost answer or a refusal: before the last line the list
+     * is here, whole and in use, and after it the list is there. Calling it again goes on from where it was.
+     *
+     * Each round of the loop reads the disk anew and does the next thing that is missing:
+     *   1. write down, beside the list, the exact bytes that are about to be sent;
+     *   2. send them (a create the first time, a compare-and-swap after that);
+     *   3. read the server's answer back with a `GET` and compare the bytes;
+     *   4. if the list was changed meanwhile, send that too, as 1 to 3 again;
+     *   5. in one transaction: the list here goes, the copy of the server's and §7.3.2's mark come.
+     *
+     * ⛔ CHANGES THAT CAME DURING THE SAVE GO BEFORE THE SWITCH AND NOT AFTER IT. After it they would exist only
+     * in this document's memory, and a tab that closed right there would have lost them.
+     *
+     * `also` is written in 5's transaction: the remembered browser's record without its words (rule 9.5).
+     */
+    async promote({ also = [] } = {}) {
+      let onServer = null; // what the server was SEEN to hold, in this call: `{ blob, number }`
+      for (let round = 0; round < MAX_SAVE_ROUNDS; round++) {
+        const held = await readLocal();
+        if (!held) {
+          // Another tab was faster, or this was called for a list that is the server's already.
+          if (authority === LOCAL) await followSave();
+          return current();
+        }
+        await adoptLocal(held);
+
+        let { upload, token } = held;
+        const sent = upload !== null && onServer?.blob === upload.blob;
+        if (!upload || (sent && upload.of !== held.list.version)) {
+          upload = await uploadOf(held.list, onServer?.number ?? 0);
+          const put = await swapLocal(localRecord(held.blob, upload), token);
+          if (!put) continue;
+          token = put.token;
+          saving = true;
+        }
+        if (onServer?.blob !== upload.blob) {
+          const seen = await deliver(upload);
+          if (seen.blob !== upload.blob) {
+            await takeIn(held, upload, seen, token);
+            continue;
+          }
+          if (seen.number !== upload.on + 1) {
+            warnings.push({ kind: "version_mismatch", inner: upload.on + 1, outer: seen.number });
+          }
+          onServer = seen;
+        }
+        if (upload.of !== held.list.version) continue;
+        if (await switchOver(held, upload, onServer.number, token, also)) return roster;
+      }
+      throw new RosterFailure("conflict", `§7.5.4 rule 9: the list changed under ${MAX_SAVE_ROUNDS} rounds of saving it`);
+    },
+
+    /**
      * Open the roster. The cache first, the network only if asked (§7.3.3).
+     *
+     * ⚠️ AND BEFORE BOTH, A LIST THAT LIVES ONLY HERE (§7.5.4). `network: true` does not reach past it: the
+     * caller means "fetch it if this browser has nothing", and this browser has the original.
      *
      * ⚠️ `network: false` IS THE DEFAULT AND IT IS THE PRIVACY PROPERTY. A launch
      * that fetched would make `roster_id` a daily signal; §7.3.3 permits five
@@ -730,6 +1128,8 @@ export function openRoster({
      * blob opens offline, which it must be able to do anyway.
      */
     async load({ network = false, reason = SETUP } = {}) {
+      const local = await loadLocal();
+      if (local) return local;
       const k = await key;
       // ⚠️⚠️ A CACHED BLOB THAT WILL NOT OPEN IS TREATED AS NO CACHED BLOB, AND THIS IS
       // THE ONE RECORD IN THIS FILE THAT MAY BE (D-170). It is a local copy of
@@ -752,9 +1152,12 @@ export function openRoster({
     /**
      * §7.3.3 case 5, and the interface must say plainly that it is a moment the
      * server sees this user. That honesty is the section's own requirement.
+     *
+     * A list that lives only here cannot have been changed anywhere else, so there it is a look at
+     * this browser's own store and the server sees nothing.
      */
     async check() {
-      return fetch(USER_CHECK);
+      return (authority === LOCAL && (await loadLocal())) || fetch(USER_CHECK);
     },
 
     /** Every channel this identity holds, as the interface wants them. */
@@ -873,7 +1276,10 @@ export function openRoster({
         // the only test devices that recognised anything had cached AFTER the write. The
         // two-device order in `test/elsewhere.mjs` is what tells the two apart, and it
         // is the order D-174 actually happens in.
-        await fetch(LINK_OPENED);
+        //
+        // Before the save the other place is another TAB of this browser, and the newest list is on disk.
+        if (authority === LOCAL) await loadLocal();
+        else await fetch(LINK_OPENED);
       } catch {
         // §3.4.1c rule 4: a read that failed has taught this device nothing, which is
         // a state the caller already handles. It must not become a recognition either
@@ -1039,6 +1445,23 @@ export function openRoster({
     },
 
     /**
+     * §7.5.4 rule 18: the identity is about to be deleted for good. If a save had begun, the list may be on the server although
+     * its answer never came, so the server is asked to delete it. Throws where that could not be done, and the person is told.
+     * A local list that is gone has just been saved: that one is on the server for certain.
+     *
+     * ⚠️ Where no save has begun it asks NOTHING: the question alone would tell the server a number it has never seen (rule 7).
+     */
+    async withdraw() {
+      const begun = await readLocal().then((held) => held === null || held.upload !== null, () => true);
+      if (!begun) return;
+      try {
+        await call("DELETE", undefined, SAVE);
+      } catch (err) {
+        if (err?.reason !== "not_found") throw err; // it never arrived: there is nothing to delete
+      }
+    },
+
+    /**
      * ⚠️ REMOVES THE LIST AND NOTHING ELSE, AND IS NOT THE PANIC ACTION — see
      * `purgeEverything()` above, which is. The mailboxes derived from every root
      * still exist until they expire, the counterpart still holds their copy of
@@ -1047,8 +1470,13 @@ export function openRoster({
      * exactly one remedy, and it is to re-pair every channel from scratch.
      */
     async destroy() {
-      await call("DELETE", undefined, CHANNEL_CHANGE);
       const k = await key;
+      if (authority === LOCAL) {
+        await storage.delete(`${k}.local`);
+        roster = null;
+        return;
+      }
+      await call("DELETE", undefined, CHANNEL_CHANGE);
       await storage.delete(`${k}.blob`);
       // ⚠️ THE HIGH-WATER MARK SURVIVES (§7.3.2 rule 4). It is cleared only by
       // §7.8's thorough ending, which must warn that rollback detection is being

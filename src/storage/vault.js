@@ -34,7 +34,9 @@ import * as aead from "../crypto/aead.js";
 import { b64uEncode } from "../crypto/b64u.js";
 import { utf8Bytes, utf8String } from "../crypto/bytes.js";
 import { sha256 } from "../crypto/hash.js";
-import { CONVERSATION, DURABLE, ENDING_CLEARS, MESSAGES, STORES, UNLOCK, WriteConflict, prefixRange } from "./db.js";
+import {
+  CONVERSATION, DURABLE, ENDING_CLEARS, Ended, MESSAGES, STORES, UNLOCK, WriteConflict, prefixRange,
+} from "./db.js";
 
 /** §6.6: a client deletes a message 24 hours after it FIRST RECEIVED it. */
 export const MESSAGE_TTL_S = 24 * 60 * 60;
@@ -82,6 +84,18 @@ export async function identityDigest(rosterId) {
 }
 
 /**
+ * The names in `UNLOCK` that are not an identity's. ⚠️ Every one of them has a dot, and a digest is base64url and has
+ * none, so no identity can be called one of these and `unlockRecords` can tell them apart.
+ *
+ * `REMEMBERED` is ONE name for the whole browser on purpose (PROTOCOL.md §7.5.4 rule 4): one browser remembers one
+ * identity, and with one name it is the store that refuses a second, not the code around it. The record says whose it is
+ * (`record_scope`), and everything that deletes or replaces it asks that first.
+ */
+export const REMEMBERED = "browser.remembered";
+export const ENDED = "ended.";
+export const TRIAL = "trial.";
+
+/**
  * §0.2's AEAD rule reaches here: the IV is inside `seal()` and no caller can pick
  * one. What this adds is the slot.
  *
@@ -121,7 +135,7 @@ async function opens(localKey, store, key, blob) {
  * backend, so that the session store did not have to learn about encryption and
  * this file did not have to learn what a session is.
  */
-function records(db, store, localKey) {
+function records(db, store, localKey, unless) {
   return {
     async get(key) {
       const blob = await db.get(store, key);
@@ -142,6 +156,10 @@ function records(db, store, localKey) {
      * record that exists and is not this identity's — another KEY's, or damaged.
      * The middle case is the one a two-state answer loses.
      *
+     * `token` is `read`'s: which version of the record this answer is about, for a
+     * caller that goes on to `write`. One read gives both, so nothing can change between
+     * "it opens" and "this is the one I read".
+     *
      * ⚠️ A STORE THAT IS NOT ANSWERING STILL THROWS. `db.get` is outside the `try`
      * on purpose: ARCHITECTURE §4.2.3's blocked store is a level the app raises, not
      * a record it may treat as foreign, and swallowing it here would report an
@@ -149,15 +167,16 @@ function records(db, store, localKey) {
      */
     async attempt(key) {
       const blob = await db.get(store, key);
-      if (!blob) return { found: false, ours: false, value: null };
+      if (!blob) return { found: false, ours: false, value: null, token: null };
       try {
-        return { found: true, ours: true, value: JSON.parse(utf8String(await aead.open(localKey, blob, slot(store, key)))) };
+        const value = JSON.parse(utf8String(await aead.open(localKey, blob, slot(store, key))));
+        return { found: true, ours: true, value, token: blob };
       } catch {
-        return { found: true, ours: false, value: null };
+        return { found: true, ours: false, value: null, token: blob };
       }
     },
     async set(key, value) {
-      await db.put(store, key, await aead.seal(localKey, utf8Bytes(JSON.stringify(value)), slot(store, key)));
+      await db.put(store, key, await aead.seal(localKey, utf8Bytes(JSON.stringify(value)), slot(store, key)), { unless });
     },
     async delete(key) {
       await db.delete(store, key);
@@ -184,11 +203,18 @@ function records(db, store, localKey) {
      * IndexedDB transaction commits the moment its queue drains, so awaiting
      * `crypto.subtle` inside one closes it. The compare and the write are what go
      * in the transaction, and they are both synchronous once the bytes exist.
+     *
+     * `also`: records from `sealed()`, written in the same transaction or not at all.
      */
-    async write(key, value, token) {
+    async write(key, value, token, also = []) {
       const blob = value === null ? null : await aead.seal(localKey, utf8Bytes(JSON.stringify(value)), slot(store, key));
-      await db.swap(store, key, { expect: token, value: blob });
+      await db.swap(store, key, { expect: token, value: blob, also, unless });
       return blob;
+    },
+
+    /** A record of THIS store, sealed and not yet written, for another record's `write` to take along. */
+    async sealed(key, value) {
+      return { store, key, value: await aead.seal(localKey, utf8Bytes(JSON.stringify(value)), slot(store, key)) };
     },
   };
 }
@@ -202,7 +228,7 @@ function records(db, store, localKey) {
  * order a history. Arrival order is the only order this device can vouch for, and
  * it is the key rather than a sorted field for the same reason.
  */
-function messageLog(db, localKey) {
+function messageLog(db, localKey, unless) {
   const key = (channelHash, seq) => [channelHash, seq];
 
   async function nextSeq(channelHash) {
@@ -233,7 +259,7 @@ function messageLog(db, localKey) {
         const k = key(channelHash, seq);
         const stored = { ...message, seq };
         try {
-          await db.add(MESSAGES, k, await aead.seal(localKey, utf8Bytes(JSON.stringify(stored)), slot(MESSAGES, k)));
+          await db.add(MESSAGES, k, await aead.seal(localKey, utf8Bytes(JSON.stringify(stored)), slot(MESSAGES, k)), { unless });
           return stored;
         } catch (err) {
           if (!(err instanceof WriteConflict)) throw err;
@@ -352,23 +378,79 @@ function messageLog(db, localKey) {
  * wrapped payload is useless without the authenticator.
  */
 export async function unlockRecords(db) {
-  return (await db.list(UNLOCK, undefined)).map(([scope, record]) => ({ scope, record }));
+  return (await db.list(UNLOCK, undefined))
+    .filter(([name]) => typeof name === "string" && !name.includes("."))
+    .map(([scope, record]) => ({ scope, record }));
 }
 
-export function openVault({ db, localKey }) {
+/**
+ * Take away the "ended" marks that have done their work (PROTOCOL.md §7.5.4 rule 17). A mark is there for the tabs that
+ * were open when an identity was ended. Once no tab of it is left, it would only go on saying that somebody was here.
+ */
+export async function sweepEnded(db, isOpenSomewhere) {
+  for (const [name] of await db.list(UNLOCK, undefined)) {
+    if (typeof name !== "string" || !name.startsWith(ENDED)) continue;
+    if (!(await isOpenSomewhere(name.slice(ENDED.length)))) await db.delete(UNLOCK, name);
+  }
+}
+
+/**
+ * Remove a remembered identity whose record or list does not open (§7.5.4 rule 5). Its rows are found by the name they carry,
+ * because nothing here can open them.
+ *
+ * ⚠️ A message is not named for its identity, only for its channel. So the messages go when nobody else has anything in this browser;
+ * otherwise they stay as bytes that no key opens any more, since the only one went with the record.
+ */
+export async function forgetUnreadable(db, scope) {
+  const plan = [];
+  let others = false;
+  for (const store of [CONVERSATION, DURABLE]) {
+    const names = (await db.list(store, undefined)).map(([name]) => name);
+    const mine = names.filter((name) => scope && String(name).includes(scope));
+    others ||= mine.length < names.length;
+    plan.push([store, mine]);
+  }
+  others ||= (await unlockRecords(db)).some((row) => row.scope !== scope);
+  if (!others) plan.push([MESSAGES, (await db.list(MESSAGES, undefined)).map(([key]) => key)]);
+  if (scope) plan.push([UNLOCK, [scope]]);
+  // ⛔ Only the record that was asked about. Another tab may have deleted it and begun anew meanwhile, and the record there now is the only
+  // thing that opens those chats (01.01.2027).
+  const same = (held) => (typeof held?.record_scope === "string" ? held.record_scope : null) === scope;
+  const gone = { store: UNLOCK, key: REMEMBERED, value: null, only: same };
+  await db.deleteAll(plan, scope ? [gone, { store: UNLOCK, key: ENDED + scope, value: 1 }] : [gone]);
+}
+
+/**
+ * `scope` is the identity's digest. With it, every write asks for the identity's "ended" mark in its own transaction and
+ * is refused where there is one, and `onEnded` is told (PROTOCOL.md §7.5.4 rule 17).
+ */
+export function openVault({ db: plain, localKey, scope = null, onEnded = () => {} }) {
   if (!(localKey instanceof Uint8Array) || localKey.length !== 32) {
     throw new RangeError("vault: local_key must be 32 bytes — see PROTOCOL.md §7.2");
   }
+  const mark = scope ? { store: UNLOCK, key: ENDED + scope } : null;
+  const unless = mark;
+  const telling = (write) => async (...args) => {
+    try {
+      return await write(...args);
+    } catch (err) {
+      if (err instanceof Ended) onEnded();
+      throw err;
+    }
+  };
+  const db = { ...plain, put: telling(plain.put), add: telling(plain.add), swap: telling(plain.swap) };
   /**
    * §7.8 step 3's deletion plan: which rows in `ENDING_CLEARS` open under THIS
    * `local_key`. ⚠️ A plain closure and not a method, so that neither caller
    * depends on `this` — a destructured `endSession` would otherwise throw at the
    * exact moment §7.8 has already stopped every writer.
    */
-  const planEnding = async () => {
+  const planEnding = async ({ forGood = false } = {}) => {
     const plan = [];
     let left = 0;
-    for (const store of ENDING_CLEARS) {
+    // `forGood`: nothing can open this identity again (§7.5.4 rule 18), so what an ordinary ending leaves for the next
+    // opening (§7.3.2's mark, the PIN) goes too.
+    for (const store of forGood ? [...ENDING_CLEARS, DURABLE] : ENDING_CLEARS) {
       const mine = [];
       for (const [key, blob] of await db.list(store, undefined)) {
         if (await opens(localKey, store, key, blob)) mine.push(key);
@@ -381,9 +463,9 @@ export function openVault({ db, localKey }) {
 
   return {
     db,
-    conversation: records(db, CONVERSATION, localKey),
-    durable: records(db, DURABLE, localKey),
-    messages: messageLog(db, localKey),
+    conversation: records(db, CONVERSATION, localKey, unless),
+    durable: records(db, DURABLE, localKey, unless),
+    messages: messageLog(db, localKey, unless),
 
     /**
      * §7.5's unlock record — the one store this file does not encrypt.
@@ -403,12 +485,21 @@ export function openVault({ db, localKey }) {
         return (await db.get(UNLOCK, scope)) ?? null;
       },
       async write(scope, record) {
-        await db.put(UNLOCK, scope, record);
+        await db.put(UNLOCK, scope, record, { unless });
       },
-      /** §7.8's ordinary ending reaches this BY NAME — see `db.js`'s note on `UNLOCK`. */
       async forget(scope) {
         await db.delete(UNLOCK, scope);
       },
+    },
+
+    /** Somebody opened this identity again with its KEY or its passkey: it is not ended any more. */
+    async reopen() {
+      if (mark) await db.delete(mark.store, mark.key);
+    },
+
+    /** §7.5.4 rule 16: this browser stops remembering this identity. Its messages and sessions stay. */
+    async forgetRemembered() {
+      await db.deleteAll([], [{ store: UNLOCK, key: REMEMBERED, value: null, only: (r) => r?.record_scope === scope }]);
     },
 
     /**
@@ -457,10 +548,20 @@ export function openVault({ db, localKey }) {
      * path that is not §7.8's ordered ending. It is NOT a fallback for the ordered
      * one: called there without a plan it would build an empty one and say nothing
      * was wrong. `deleted: 0` with `left` counting every row is what that looks like.
+     *
+     * ⚠️ WHAT OPENS THE IDENTITY GOES IN THE SAME TRANSACTION (§7.5.4 rule 17): the passkey's row BY NAME, because
+     * nothing in `UNLOCK` opens under `local_key`, and the remembered record where it is this identity's. The passkey
+     * itself stays in the person's account, where no page can remove it (`copy.quick.offKeeps`). The mark is written with
+     * them, so a tab that wakes up late can put none of it back.
      */
     async endSession(prepared) {
       const { plan, left } = prepared ?? (await planEnding());
-      await db.deleteAll(plan);
+      if (scope) {
+        await db.deleteAll([...plan, [UNLOCK, [scope]]], [
+          { store: UNLOCK, key: REMEMBERED, value: null, only: (r) => r?.record_scope === scope },
+          { ...mark, value: 1 },
+        ]);
+      } else await db.deleteAll(plan);
       return { deleted: plan.reduce((n, [, keys]) => n + keys.length, 0), left };
     },
 
@@ -470,7 +571,7 @@ export function openVault({ db, localKey }) {
      * control MUST warn about — see §7.3.2 rule 4.
      */
     async clearEverything() {
-      await db.clear(STORES);
+      await db.clear(STORES, mark ? [{ ...mark, value: 1 }] : []);
     },
   };
 }

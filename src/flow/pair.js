@@ -274,8 +274,11 @@ function webStorageOrNull(storage) {
  * `peer` is the initiator's alone (§3.3, 0.9.36): the joiner's key, written down once its
  * claim is verified and BEFORE this device reveals its own. With it the record holds the
  * whole channel root. See `ANSWERED` below for what that changes.
+ *
+ * `spoken`: the friend was given a code and not a link, so a browser that carries on by itself (§7.5.4 rule 19) has no link
+ * to show again. ⚠️ The code is not kept: `L` cannot be turned back into it.
  */
-async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt, peer = null }) {
+async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt, peer = null, spoken = false }) {
   const s = recordStore(storage);
   if (!s) return false;
   try {
@@ -286,6 +289,7 @@ async function saveInFlight(storage, { role, linkSecret, privateKey, expiresAt, 
       priv: b64uEncode(privateKey),
       expires_at: expiresAt,
       ...(peer ? { peer: b64uEncode(peer) } : {}),
+      ...(spoken ? { spoken: true } : {}),
     });
     return true;
   } catch {
@@ -346,6 +350,7 @@ export async function loadInFlight(storage, { api = null } = {}) {
       privateKey: b64uDecodeExact(rec.priv, 32, "stored private key"),
       expiresAt: rec.expires_at,
       peer: answered ? b64uDecodeExact(rec.peer, 32, "stored J_pub") : null,
+      spoken: rec.spoken === true,
     };
   } catch {
     // ⚠️ NO `DELETE` IS OWED HERE AND NONE CAN BE BUILT. Reaching this means `L` itself
@@ -1197,7 +1202,7 @@ export async function initiate({
   // ⚠️ THE EVENT GOES OUT BEFORE THE OFFER DOES, for the same reason the write does:
   // everything after this line is visible to the other party, and a person deciding
   // whether to keep a tab open needs to know before the link exists, not after.
-  if (!(await saveInFlight(storage, { role: pairing.ROLE_INITIATOR, linkSecret, privateKey, expiresAt }))) {
+  if (!(await saveInFlight(storage, { role: pairing.ROLE_INITIATOR, linkSecret, privateKey, expiresAt, spoken: spoken !== null }))) {
     onEvent({ type: "not_durable", role: pairing.ROLE_INITIATOR });
   }
 
@@ -1327,6 +1332,7 @@ export async function join({
   // record; a joiner may not send that `DELETE` on any occasion, so a joiner has nothing
   // to remember. Setting it here is how the joiner's `DELETE` used to get out.
   let failure = null; // §3.4.1b rule 10 — the `finally` has to know WHICH ending
+  let ours = false; // is the one record there is about THIS link? Until it is, no ending of this attempt may take it
 
   // ⚠️⚠️ THIS DEVICE MAY HAVE BEEN HERE BEFORE, AND UNTIL §3.4.1b NOTHING ASKED.
   // A record for THIS link — same `L`, joiner's role, not expired — means this
@@ -1343,6 +1349,7 @@ export async function join({
     held && held.role === pairing.ROLE_INITIATOR && bytes.timingSafeEqual(held.linkSecret, linkSecret)
       ? held
       : null;
+  ours = Boolean(heldHere || heldAsInitiator);
 
   // ⛔⛔⛔⛔ §3.4.1c RULE 1 — AND EVERYTHING ABOVE IT ASKS A QUESTION ABOUT THIS
   // BROWSER WHILE THE QUESTION IS ABOUT THIS PERSON (D-174).
@@ -1505,6 +1512,7 @@ export async function join({
     );
     // ⚠️ Since 0.8.5 J holds its private key until the reveal (§3.4.1), so it
     // needs the same survivable storage the initiator has always needed.
+    ours = true;
     if (!(await saveInFlight(storage, { role: pairing.ROLE_JOINER, linkSecret, privateKey, expiresAt }))) {
       onEvent({ type: "not_durable", role: pairing.ROLE_JOINER });
     }
@@ -1544,9 +1552,14 @@ export async function join({
     // network mid-wait is holding `j_priv` for a claim the server has already
     // accepted, and throwing it away is what makes the pairing unfinishable.
     // ⚠️ Rule 6's DELETE is NOT sent for a joiner: see `concludePairing`.
-    await concludePairing(storage, {
-      api, pairingId, failure, role: pairing.ROLE_JOINER, signal,
-    });
+    //
+    // ⛔ AND ONLY WHERE THE RECORD IS THIS LINK'S. There is one slot, and a link that does not work fails before it has taken it: the record
+    // in it is then the person's own link that a friend may still open, or an answered chat that exists nowhere else (01.01.2027).
+    if (ours) {
+      await concludePairing(storage, {
+        api, pairingId, failure, role: pairing.ROLE_JOINER, signal,
+      });
+    }
   }
 }
 
@@ -1651,9 +1664,12 @@ async function describeExistingClaim(api, idPath, macKey, commit, signal) {
  * ⚠️ WHAT IS NOT HERE: anything past the reveal. §3.4.1b rule 8 bounds the window to
  * §3.1→§3.3 for I and §3.2→§3.4 for J. A tab that dies while the user is reading
  * §3.6's digits is a different question and this function does not answer it.
+ *
+ * With `origin`, an initiator whose link nobody has opened gets the link back in a `link` event, as from `initiate`: the
+ * record holds `L`, so somebody who closed haamu before sending the link can still send it.
  */
 export async function resume({
-  api, storage, signal, links = null, onEvent = () => {}, keep = async () => {},
+  api, storage, signal, links = null, origin = null, onEvent = () => {}, keep = async () => {},
 } = {}) {
   const rec = await loadInFlight(storage, { api }); // D-165: rule 6 follows rule 4 everywhere
   if (!rec) return null;
@@ -1683,6 +1699,9 @@ export async function resume({
   try {
     if (rec.role === pairing.ROLE_INITIATOR) {
       const { privateKey, publicKey } = await x25519.keyPairFromPrivate(rec.privateKey);
+      if (origin && !rec.peer && !rec.spoken) {
+        onEvent({ type: "link", link: pairing.buildLink(origin, rec.linkSecret), expiresAt: rec.expiresAt });
+      }
       return await initiatorAwaitsClaim({
         api, idPath, macKey,
         commit: await pairing.commitTo(publicKey),
@@ -1740,10 +1759,14 @@ export async function resume({
       keepRecord = true;
       return null;
     }
+    // ⛔ THE RECORD IS WRITTEN BEFORE THE CLAIM IS SENT, SO HAVING ONE DOES NOT MEAN THAT THE CLAIM LANDED. Somebody else may have used the link
+    // since. Carrying on then made a chat under a key that the friend does not have, and deleted the session under the one who was still
+    // finishing (01.01.2027). ⚠️ A status that does not come is this attempt's failure and not an answer: rule 10 keeps the record.
+    const status = await readStatus(api, idPath, signal);
+    const { publicKey } = await x25519.keyPairFromPrivate(rec.privateKey);
+    if (!ownBytes(status?.j_pub, publicKey, "J_pub")) throw await describeExistingClaim(api, idPath, macKey, commit, signal);
     // §3.5 / D-181, and the same trap as in `join`: `used` is terminal, so waiting on
-    // it waits forever. This path has no `claimIsOurs` branch because it does not need
-    // one — `rec` IS this device's record, so the session it names ended while this
-    // device was a party to it, and there is nobody to accuse.
+    // it waits forever. The claim is this device's own, so there is nobody to accuse.
     if (offer.state === "used") {
       throw new PairFailure("not_found", "this pairing ended before it finished");
     }
@@ -1810,6 +1833,23 @@ async function emptyTheSlot({ api, storage, signal, links, keep }) {
     await retrying(signal, () => api.del(idPathFor(pairingId), { signal }));
   } catch (err) {
     throw fail(err);
+  }
+}
+
+/**
+ * Would starting another pairing, or following `link`, take one away that is still being set up? The app asks the person
+ * first (§7.5.4 rule 4). Not where the link is the one in progress, which carries on, and not for an answered one, which is
+ * finished and not replaced.
+ */
+export async function wouldReplace(storage, { api = null, link = null } = {}) {
+  const held = await loadInFlight(storage, { api });
+  if (!held || held.peer) return false;
+  if (link === null) return true;
+  try {
+    const spoken = !link.includes("#") && !link.includes("://");
+    return !bytes.timingSafeEqual(spoken ? code.secret(link) : pairing.parseLink(link), held.linkSecret);
+  } catch {
+    return false; // not a link at all: `join` refuses it before it touches anything
   }
 }
 

@@ -394,6 +394,24 @@ section("§7.8 step 3 — the ending, and what it may claim");
 }
 
 {
+  // ⚠️⚠️ AS THE APP DOES IT: it closes its own client with the database, and asks afterwards. Until 01.01.2027 one holder was taken for its own
+  // in every case, so a tab that had hung was not noticed and the last page said that every tab was finished.
+  const locks = lockManager();
+  const broadcast = broadcastBus();
+  const open = (id) => tabs.openTabs({ scope: "s4b", locks: locks.forClient(id), broadcast });
+  const a = open("a");
+  const stubborn = open("stubborn");
+  await settle();
+  a.announceEnd();
+  a.close();
+  const result = await a.confirmEnded({ deadlineMs: 60 });
+  equal("⛔ closed before it asks: the other tab is still counted as another one", `${result.confirmed}/${result.reason}/${result.remaining}`, `false/${tabs.TIMED_OUT}/1`);
+  stubborn.close();
+  const after = await a.confirmEnded({ deadlineMs: 60 });
+  equal("and when that one is gone too, the ending is confirmed", `${after.confirmed}/${after.remaining}`, "true/0");
+}
+
+{
   // ⚠️⚠️ §4.2's own fallback permits a client this file cannot enumerate, and §7.8
   // step 3 requires every client to be awaited. On a browser with no Web Locks
   // those two cannot both hold, and the one that gives is the CLAIM — which is why

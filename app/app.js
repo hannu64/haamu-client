@@ -55,6 +55,7 @@ import * as endings from "/src/flow/ending.js";
 import * as lockFlow from "/src/flow/lock.js";
 import * as pinFlow from "/src/flow/pin.js";
 import * as passkeyFlow from "/src/flow/passkey.js";
+import * as remembered from "/src/flow/remembered.js";
 import { BUILD } from "/app/build.js";
 import * as copy from "/src/ui/copy.js";
 import * as themes from "/src/ui/theme.js";
@@ -66,6 +67,7 @@ import * as langs from "/src/ui/lang.js";
 import { setLanguage } from "/src/ui/copy-language.js";
 import * as qrs from "/src/ui/qr.js";
 import { segments } from "/src/ui/emphasis.js";
+import { insideAnotherApp } from "/src/ui/inapp.js";
 
 const $ = (id) => document.getElementById(id);
 const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -218,9 +220,10 @@ function prose(hostId, sentences) {
 }
 
 const SCREENS = [
-  "gate", "keep", "how", "setup", "write", "confirm", "pasted", "enter", "working",
+  "gate", "inapp", "how", "enter", "working",
   "home", "progress", "verify", "chat", "failure", "panic",
   "ghost", "duplicate", "covered", "paste",
+  "words", "two", "savefail", // PROTOCOL §7.5.4 rules 9 to 12 — the person saves the words, and the list goes to the server
   "dormant", // ARCHITECTURE §4.2.2 — this identity is already open in another tab
   "pin-set", // ARCHITECTURE §4.3 — the cover PIN, chosen once per KEY per browser
   // PROTOCOL §7.5 — the offer to stop typing the KEY on this device, and the undo.
@@ -324,6 +327,9 @@ const GATED = new Set(["covered", "pin-set"]);
  */
 const COVERABLE = new Set(["home", "chat"]);
 
+/** Where the menu has "How haamu works": the screens that `leaveHow` can put back as they were. */
+const HELPED = new Set(["home", "chat", "progress", "verify"]);
+
 const barMode = (id) => {
   const chat = id === "chat";
   const gated = GATED.has(id);
@@ -347,6 +353,9 @@ const barMode = (id) => {
   // ⛔ AND IT IS WITHHELD ON THE GATED SCREENS, where it would not be meaningless but
   // effective — it navigates, and both of those screens exist to stop navigation.
   show("menu-home", !chat && !gated);
+  show("menu-keep", (chat || id === "home") && isUnsaved() && session.roster.channels().length > 0);
+  // In the same place once the words are saved, until there is a PIN. From then on the cover stands there.
+  show("menu-pin", (chat || id === "home") && Boolean(session?.remembered) && !isUnsaved() && !session.pinRecord);
   /**
    * ⚠️⚠️ THE COVER-ON-DEMAND IS OFFERED ONLY WHERE IT WOULD WORK, AND ALL THREE
    * CONDITIONS ARE LOAD-BEARING. The screen has to be one a cover can restore; **a
@@ -365,13 +374,14 @@ const barMode = (id) => {
    * question `coverDue` asks, and the two must agree or one of them offers a cover the
    * other will not raise.
    */
+  show("menu-help", HELPED.has(id));
   show("menu-cover", COVERABLE.has(id) && coverCanBeLifted() && Boolean(lockWatch) && !lockWatch.stopped);
   // ⚠️ See the comment on `#diagfoot` in `index.html`: it is the last child of the
   // scroller, so on the conversation — the one screen that is a full-height pane —
   // it wedges sixty-one pixels between the composer and the floor of the window.
   // D-203: nor on the screens a newcomer meets first, where the page ends with its own
   // links. `#how`, `#enter` and `#failure` all carry it, so it is never far away.
-  show("diagfoot", !chat && !["gate", "keep", "progress"].includes(id));
+  show("diagfoot", !chat && !["gate", "inapp", "progress"].includes(id));
   closeMenu();
 };
 
@@ -391,14 +401,29 @@ const barMode = (id) => {
  */
 const TYPED_ON = globalThis.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches ?? false;
 
+/**
+ * ⛔⛔ WHILE THE COVER IS UP, NOTHING ELSE COMES ON THE SCREEN (§7.5.4 rule 15). What wanted to is remembered in `behind` and is shown
+ * when the cover is lifted. It stands here, in the one function every screen goes through, because it is not a rule that each caller
+ * can be trusted with: a pairing that finished under the cover drew its six digits over it, and so did a failure.
+ */
+let covering = false;
+let behind = null;
+let howFrom = null; // the screen that "How haamu works" was opened from in the menu; null on the front page
+
 const only = (id) => {
+  if (covering && id !== "covered") {
+    behind = id;
+    return;
+  }
   SCREENS.forEach((s) => show(s, s === id));
+  if (id !== "words") $("words-list").replaceChildren(); // the KEY is in the page only while it is on the screen
+  if (id !== "two") for (const field of ["two-a", "two-b"]) $(field).value = "";
   if (id === shownScreen) return;
   if (id !== "home") REPORT_NOTICES.forEach(clearNotice);
   shownScreen = id;
   // D-203: the long title is for whoever is deciding whether to come in. Once inside, the
   // tab says only the name, as it always has: a tab strip is read over a shoulder.
-  document.title = ["gate", "keep", "how"].includes(id) ? copy.product.pageTitle : copy.product.name;
+  document.title = ["gate", "inapp", "how"].includes(id) && !howFrom ? copy.product.pageTitle : copy.product.name;
   barMode(id);
   // ⚠️ D-159 — THE LANGUAGE CONTROL IS OFFERED WHERE THIS SCREEN CAN BE REDRAWN IN THE
   // OTHER LANGUAGE, AND NOWHERE ELSE. `RERENDER` says which, one entry per screen, with
@@ -546,19 +571,9 @@ const PAINTED = () => {};
 const RERENDER = {
   // `showGate()` dresses the page from whether a link is being carried.
   gate: () => showGate(),
-  // Every sentence on these two is static, and neither holds anything typed.
-  keep: PAINTED,
-  how: PAINTED,
-  // `#sets` — how many more sets of words may be drawn. Everything else is static.
-  setup: () => renderCandidates(),
-  // `#chosen-phrase` is the eight words themselves, which are not a sentence in any
-  // language. Nothing else on this screen is written outside `paintCopy()`.
-  write: PAINTED,
-  // ⚠️ `#retype-note` HELD THE PREVIOUS ATTEMPT'S ANSWER, and D-151's rule is that the
-  // previous answer belongs to the previous press. Translating it would be carrying a
-  // stale sentence across; clearing it says the same thing the empty field says.
-  confirm: () => text("retype-note", ""),
-  pasted: PAINTED,
+  // It holds a link and nothing typed. Its button may say "copied", which goes back to what it was.
+  inapp: () => showInApp(),
+  how: PAINTED, // every sentence on it is static
   enter: () => text("enter-note", ""),
   // ⚠️ NOT OFFERED — an unlock is running. `#working-note` is a live progress line that
   // §7.2's key derivation writes as it goes, and it lasts seconds.
@@ -601,6 +616,9 @@ const RERENDER = {
   // it. Losing what somebody pasted in order to change the language of the label above it
   // is a worse trade than reading that label in English.
   paste: null,
+  words: () => showWords(),
+  two: null, // two half-typed words, as on `pin-set` below
+  savefail: () => showSaveFailed(),
   dormant: () => showDormant(),
   // ⚠️ NOT OFFERED — there are two half-typed PIN fields on this screen and repainting
   // it would empty them. Same trade as `paste` above: losing what somebody has typed in
@@ -628,16 +646,12 @@ const RERENDER = {
  */
 const BRAND_LEADS = {
   gate: () => showGate(),
-  keep: () => showGate(),
-  how: () => showGate(),
-  setup: () => showGate(),
-  write: () => showGate(),
-  confirm: () => showGate(),
-  pasted: () => showGate(),
+  inapp: () => showGate(),
+  how: () => leaveHow(),
   enter: () => showGate(),
   working: null, // a KEY is being opened
   home: () => openHome(),
-  progress: null, // an invite link is out, and "Cancel this link" is the way to leave it
+  progress: () => leaveRunning(), // only in a browser that remembers, see below: elsewhere the pairing needs this page
   verify: null, // the six digits wait for an answer
   chat: null, // the bar shows the friend's name and an arrow instead
   failure: () => backToStart(),
@@ -647,13 +661,20 @@ const BRAND_LEADS = {
   covered: null, // the cover stands in front of the chats
   paste: () => leavePaste(),
   dormant: null, // the chats are open in another tab
+  words: () => leaveKeep(),
+  two: () => leaveKeep(),
+  savefail: () => leaveKeep(),
   "pin-set": () => leavePinSet(), // only where `pinBack` says so
   "quick-offer": null, // a question with two answers
   "quick-off": () => openHome(),
   "pin-off": () => openHome(),
 };
 
-const brandLeads = (id) => (id === "pin-set" && !pinBack ? null : BRAND_LEADS[id]);
+const brandLeads = (id) => {
+  if (id === "pin-set" && !pinBack) return null;
+  if (id === "progress" && !session?.remembered) return null;
+  return BRAND_LEADS[id];
+};
 
 $("bar-home").addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -837,154 +858,25 @@ const ROLL_CALL_MS = 15_000;
 /** §4.3's watcher, live only while a session is open. */
 let lockWatch = null;
 
-// ------------------------------------------------------------- §7.4 the phrase
-
 /**
- * §7.4's regeneration cap. It MUST survive a reload of the setup flow or it is
- * decorative and §7.2's entropy floor is unbound again — and there is a second
- * reason beyond the arithmetic: regenerating until the words look agreeable is a
- * softer form of the trimming instinct that the un-editable field exists to
- * prevent, and it is not neutral selection pressure.
- *
- * ⚠️ `localStorage`, NOT the vault: this count exists before there is an identity
- * to derive a key from, which is the whole moment it has to survive.
- */
-const SETS_KEY = "lpm.setup-sets";
-
-/**
- * ⛔⛔⛔⛔ D-202 — THE NAME CHANGED BECAUSE THE QUANTITY CHANGED, AND THIS LINE IS THE
- * MIGRATION. `lpm.candidate-sets` counted sets used in the life of this BROWSER. §7.4
- * caps "60 candidates in the life of ONE SETUP", and nothing ever ended a setup here,
- * so the two quantities were the same number by accident and diverge from now on.
- *
- * ⚠️⚠️ READING THE OLD VALUE UNDER THE NEW MEANING WOULD LEAVE EVERY BRICKED BROWSER
- * BRICKED. The only thing that clears the new counter is a setup that FINISHES — which
- * is precisely what a browser at the cap cannot do. Hannu's Opera was at the cap after
- * ten visits to the KEY-choosing screen, and the sole way out he could find was taking
- * the whole origin with §7.8 step 5.
- *
- * ⚠️ THE REFUND COSTS ONE BIT, ONCE, TO WHOEVER IS MID-SETUP AT THE DEPLOY: 120
- * candidates seen rather than 60, log₂(120) = 6.91 against 5.91, against §7.2's 82.7.
- * Every setup after this one is capped at 60 again.
- *
- * ⚠️ GUARDED, LIKE `theme-boot.js` AND `lang-boot.js` — those two treat `localStorage`
- * as a thing that can throw, and this runs at module load where a throw is not a
- * degraded setup screen but a dead app.
+ * What the screen with six KEYs to choose from kept in this browser until 2026-12-31 (§7.4's count of the sets that were drawn). Nobody
+ * chooses among KEYs any more (§7.5.4 rule 1), so it goes.
  */
 try {
   localStorage.removeItem("lpm.candidate-sets");
+  localStorage.removeItem("lpm.setup-sets");
 } catch {
-  /* a browser that refuses storage has no counter to retire */
+  /* a browser that refuses storage has nothing to retire */
 }
-
-const setsUsed = () => Number(localStorage.getItem(SETS_KEY) ?? 0);
-const useASet = () => localStorage.setItem(SETS_KEY, String(setsUsed() + 1));
-
-/**
- * §7.4's cap is "in the life of one setup", and this is where one setup ends: the
- * roster exists, so the phrase that was being chosen is now somebody's KEY.
- *
- * ⚠️ IT IS NOT CALLED WHEN THE FLOW IS MERELY LEFT. §7.4 says the count MUST survive a
- * reload of the setup flow or the cap is decorative — so abandoning the screen, going
- * back to the gate, and reloading all keep it. Only finishing spends it.
- */
-const setupIsOver = () => localStorage.removeItem(SETS_KEY);
-
-let words = passphrase.PHRASE_WORDS;
-let candidates = [];
-let chosenPhrase = null;
-let confirmPasted = false;
-
-/**
- * §7.2: chunking for display is presentation ONLY and MUST NOT reach
- * `canonical()`. The phrase that goes to the key derivation is always the string
- * generated — words joined by single spaces and nothing else.
- */
-const forDisplay = (phrase) => phrase.split(" ").join("  ");
 
 /*
- * ⚠️⚠️ `replaceChildren()`, NOT `innerHTML = ""`, EVERYWHERE IN THIS FILE — AND IT
- * IS NOT A STYLE PREFERENCE. IT IS THE ONLY ONE OF THE TWO THAT RUNS.
- *
- * `ARCHITECTURE.md` §6's CSP carries `require-trusted-types-for 'script'`, and
- * `innerHTML` is a Trusted Types sink. Assigning to it — **including assigning the
- * empty string** — throws:
- *
- *     TypeError: Failed to set the 'innerHTML' property on 'Element':
- *     This document requires 'TrustedHTML' assignment.
- *
- * ⭐⭐⭐ **THE OPPOSITE WAS ASSERTED IN WRITING, FROM READING THE SPECIFICATION** —
- * that the empty string is carved out and these eight lines were therefore safe. A
- * real browser disagreed on the first click, on the deployed site.
- * `feedback_verify_before_claiming` names exactly this: **when the claim is about
- * how a RUNTIME behaves, no amount of reading settles it.**
- *
- * ⚠️ **Why nothing caught it is the part worth keeping.** It is D-078's consequence
- * still unfolding — §6's headers had never been applied, so the interface had never
- * once run under them — and each existing check misses this *by construction*:
- * the static CSP run loads `/` and `/ended`, where these lines never execute;
- * `TestShippedHTMLSatisfiesItsOwnCSP` scans HTML for inline style and script, and
- * this is a JavaScript sink in a `.js` file; and the e2e suites are protocol-level
- * Node tests that never touch a DOM.
- *
+ * ⚠️⚠️ `replaceChildren()`, NOT `innerHTML = ""`, EVERYWHERE IN THIS FILE, AND IT IS NOT A STYLE PREFERENCE. ARCHITECTURE §6's CSP
+ * carries `require-trusted-types-for 'script'`, and assigning to `innerHTML` throws under it, **also the empty string**. A real
+ * browser said so on the first click on the deployed site, after the specification had been read as saying the opposite.
  * ➡️ **A CSP IS NOT VERIFIED BY LOADING A PAGE. IT IS VERIFIED BY USING ONE.**
  */
-function renderCandidates() {
-  $("candidates").replaceChildren();
-  candidates.forEach((phrase, i) => {
-    const label = document.createElement("label");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "candidate";
-    radio.value = String(i);
-    if (i === 0) radio.checked = true;
-    label.append(radio, document.createTextNode(forDisplay(phrase)));
-    $("candidates").append(label);
-  });
-  const left = passphrase.MAX_CANDIDATE_SETS - setsUsed();
-  $("regen").disabled = left <= 0;
-  // §7.4: "the same cap applies" to the 10-word phrase, so the escape hatch closes
-  // with the rest. It said so nowhere and stayed pressable, doing nothing.
-  $("longer").disabled = left <= 0;
-  text("sets", left > 0 ? ` · ${copy.phrase.setsLeft(left)}` : ` · ${copy.phrase.capReached}`);
 
-  /**
-   * ⭐⭐⭐⭐ D-202 — THE TWO CAP STATES ARE NOT ONE STATE, and telling them apart is the
-   * whole repair. At the cap WITH candidates on the screen there is still a choice to
-   * make and `capReached` is true. At the cap with NONE — a reload, because the count
-   * survives it and the candidates cannot — every one of these controls is dead, and
-   * `capReached` opens "Pick one of these" to somebody looking at an empty box.
-   */
-  const stuck = candidates.length === 0;
-  show("cap-gone-row", stuck);
-  show("setup-actions", !stuck);
-  show("setup-foot", !stuck);
-  // ⚠️ AND IT IS DISABLED TOO, not merely hidden. `show()` toggles `hidden`, and a
-  // control that is only invisible is still reachable by keyboard.
-  $("chosen").disabled = stuck;
-}
-
-function newCandidateSet() {
-  /**
-   * ⚠️⚠️ IT STILL PAINTS. Until 2026-09-15 this returned before `renderCandidates()`,
-   * which is the whole of Hannu's Opera report: no KEY offered, "Show 6 more" live and
-   * inert, "Use this one" throwing `TypeError: reading 'split' of undefined` on
-   * `candidates[0]`, and `#sets` never written, so nothing on the screen said why.
-   *
-   * ➡️ **A REFUSAL THAT RETURNS BEFORE THE PAINT IS A REFUSAL NOBODY IS TOLD ABOUT.**
-   */
-  if (setsUsed() >= passphrase.MAX_CANDIDATE_SETS) return renderCandidates();
-  useASet();
-  candidates = passphrase.generateCandidates(words);
-  renderCandidates();
-}
-
-$("go-setup").addEventListener("click", () => {
-  words = passphrase.PHRASE_WORDS;
-  if (candidates.length === 0) newCandidateSet();
-  else renderCandidates();
-  only("setup");
-});
+// ------------------------------------------------------------- the front page
 
 const goEnter = () => {
   text("enter-note", "");
@@ -993,31 +885,43 @@ const goEnter = () => {
   $("phrase-in").focus();
 };
 $("go-enter").addEventListener("click", goEnter);
-$("keep-have").addEventListener("click", goEnter);
 
 /**
- * The gate, in whichever of its two shapes this visit is (feedback 3).
+ * The front page, in whichever of its shapes this visit is (feedback 3, D-203, §7.5.4).
  *
- * ⚠️ BOTH SHAPES LEAD TO THE SAME CHAT: `withIdentity` and `continueGhost` follow
- * `pendingJoin` the moment there is somewhere to put a channel. What differs is the
- * question each person has, so what differs is the sentences (`copy.start`,
- * `copy.invited`, D-203).
+ * ⚠️ BOTH SHAPES LEAD TO THE SAME CHAT: `settle` and `continueGhost` follow `pendingJoin` the moment there is somewhere to put a
+ * channel. What differs is the question each person has, so what differs is the sentences (`copy.start`, `copy.invited`).
+ *
+ * ⛔ With `here.trouble` there is no Start and no Join (§7.5.4 rule 5): this browser may hold chats that do not open now, and a
+ * button that began again beside them would look as if they had never been there.
  */
 function showGate() {
-  wantsChat = false;
   const arrived = Boolean(pendingJoin);
+  const trouble = here.trouble;
+  // ⚠️ Only a record that does not open: a store that says nothing may give everything back in a minute.
+  const deletable = trouble && here.state === remembered.BROKEN && here.unsaved;
   const words = arrived ? copy.invited : copy.start;
-  text("gate-title", words.title);
-  text("gate-lead", words.lead);
+  text("gate-title", trouble ? copy.list.title : words.title);
+  text("gate-lead", trouble ? (here.said?.() ?? copy.here.silent) : words.lead);
+  text("gate-note", "");
+  text("gate-again", copy.here.again);
+  text("gate-mine", copy.here.mine);
   text("go-start", words.go);
   text("go-enter", words.withKey);
   text("go-how", arrived ? copy.invited.what : copy.product.title);
   $("go-how").href = document.documentElement.lang === "fi" ? "/fi/how" : "/how";
   text("go-ghost", arrived ? copy.invited.ghost : copy.ghost.title);
+  text("gate-delete", copy.ending.unsaved.control);
+  show("gate-again", trouble);
+  show("go-start", !trouble);
+  show("gate-promise", !trouble);
+  show("gate-shared", !trouble);
   // ⚠️ A person holding an invitation has one thing to do here. Pasting another one, or
   // deleting everything, is on the front page a tap on the address away.
-  show("go-paste", !arrived);
-  show("go-panic", !arrived);
+  show("go-paste", !arrived && !trouble);
+  show("go-panic", !arrived && !deletable);
+  show("gate-delete", deletable);
+  show("gate-mine-row", here.state === remembered.OPENS && !here.empty && !arrived && !trouble);
   /**
    * §7.5.3 / D-200 — the shortcut, for a browser that already holds one.
    *
@@ -1030,143 +934,270 @@ function showGate() {
   only("gate");
 }
 
-/**
- * D-203. "Start a private chat" was pressed, so the next screens end in an invite link
- * and not in an empty list with a button to press.
- *
- * ⚠️ SPENT WHERE IT IS USED AND CLEARED BY `showGate()`, so a person who turns back and
- * then opens the chats with a KEY gets the list, not a link nobody asked for.
- */
-let wantsChat = false;
+// ------------------------------------------------------------- §7.5.4, the browser that remembers
 
-function showKeep() {
-  wantsChat = !pendingJoin;
-  only("keep");
+/**
+ * What this browser holds of its own, as `flow/remembered.js` last found it. ⛔ `K_master` is never put here: it goes to the
+ * opening and nowhere else.
+ *
+ * `empty`: an identity is there and has no chat and no link out, so the front page is the plain one. `trouble`: what is there did
+ * not open, and `said` is the sentence for it where there is a better one than `copy.here.silent`.
+ */
+let here = { state: remembered.NONE, scope: null, unsaved: false, empty: false, trouble: false, said: null };
+
+const nothingHere = () => ({ state: remembered.NONE, scope: null, unsaved: false, empty: false, trouble: false, said: null });
+
+/**
+ * Has this browser had chats of its own? In `localStorage`, beside the colour and the language, and it decides one thing: whether
+ * a store that does not answer at the front page is worth a sentence. ⛔ Never whether an identity may be made.
+ */
+const HINT = "lpm.remembered";
+function hinted() {
+  try {
+    return localStorage.getItem(HINT) !== null;
+  } catch {
+    return false;
+  }
+}
+function hint(on) {
+  try {
+    if (on) localStorage.setItem(HINT, "1");
+    else localStorage.removeItem(HINT);
+  } catch {
+    /* a browser that refuses storage has nothing to hint at */
+  }
 }
 
-$("go-start").addEventListener("click", () => showKeep());
-$("keep-back").addEventListener("click", () => showGate());
+/** Somebody who has never been here does not wait five seconds for the front page. */
+const FIRST_VISIT_MS = 2000;
+
+async function lookHere(withinMs = remembered.ANSWER_MS) {
+  const found = await remembered.look({ openDb: () => dbs.openDatabase({ existingOnly: true }), withinMs });
+  if (found.error) noteProblem(found.error);
+  if (found.state === remembered.NONE) hint(false);
+  const empty = here.empty && here.scope === found.scope;
+  here = { state: found.state, scope: found.scope, unsaved: found.unsaved, empty, trouble: false, said: null };
+  return found;
+}
+
+/** The first screen, or the chats: what a visit begins with when this tab is not in Ghost mode. */
+async function arrive() {
+  const stopWaiting = workingSoon();
+  const found = await lookHere(hinted() ? undefined : FIRST_VISIT_MS);
+  stopWaiting();
+  if (found.state === remembered.OPENS && !pendingJoin) return openRemembered(found, "home");
+  found.master?.fill(0);
+  here.trouble = found.state === remembered.BROKEN || (found.state === remembered.SILENT && hinted());
+  showArrival();
+}
+
+/** The front page; in another app's window the friend is first asked to take the link to a real browser. */
+function showArrival() {
+  if (pendingJoin && here.state === remembered.NONE && insideAnotherApp()) showInApp();
+  else showGate();
+}
+
+/** "One moment", and only when it is long enough to wonder about. Gives back what stops it. */
+function workingSoon() {
+  const timer = setTimeout(() => showWorking(false), 400);
+  return () => clearTimeout(timer);
+}
+
+function showWorking(derives) {
+  text("working-note", copy.unlock.working);
+  show("working-why", derives); // the sentence about Argon2id, which only a typed KEY waits for
+  only("working");
+}
+
+/** Open the identity this browser holds, with the `K_master` that `lookHere` took out. */
+async function openRemembered(found, then) {
+  const stopWaiting = then === "home" ? workingSoon() : () => {};
+  try {
+    await withIdentity(
+      found.master,
+      async (s) => {
+        if (await s.roster.load()) return;
+        // ⛔ Unsaved, so the server has none either and is not asked (§7.5.4 rule 7).
+        if (found.unsaved) throw new rosterFlow.RosterFailure("list_unreadable", "§7.5.4: the record is here and its list is not");
+        await s.roster.load({ network: true, reason: rosterFlow.SETUP });
+      },
+      { then, expect: found.scope, onFail: didNotOpen }
+    );
+  } finally {
+    stopWaiting();
+  }
+}
+
+/** ⛔ Never the KEY screen with "wrong KEY": this person typed nothing, and may not have one. */
+function didNotOpen(err) {
+  noteProblem(err);
+  const written = copy.roster.failure[err?.reason];
+  here.trouble = true;
+  here.said = typeof written === "function" ? () => copy.roster.failure[err.reason](err.skew) : written ? () => copy.roster.failure[err.reason] : null;
+  if (err?.reason === "list_unreadable") here.state = remembered.BROKEN;
+  showGate();
+}
+
+/** "Back to my chats", and "Try again". */
+async function openMine() {
+  const found = await lookHere();
+  if (found.state === remembered.OPENS) return openRemembered(found, pendingJoin ? "join" : "home");
+  here.trouble = found.state !== remembered.NONE;
+  showGate();
+}
+$("gate-mine").addEventListener("click", () => void openMine());
+$("gate-again").addEventListener("click", () => void openMine());
+
+/**
+ * Start, and Join: into the identity this browser holds, or into a new one if it has none (§7.5.4 rules 4 and 5).
+ *
+ * ⚠️ One press at a time. The first one takes about a second (Argon2id), and a second press meanwhile would draw a second KEY.
+ */
+let starting = false;
+async function startHere() {
+  if (starting) return;
+  starting = true;
+  const then = pendingJoin ? "join" : "start";
+  if (then === "join") paintJoining();
+  else paintMaking();
+  only("progress");
+  try {
+    for (let round = 0; round < 2; round++) {
+      const found = await lookHere();
+      if (found.state === remembered.OPENS) return void (await openRemembered(found, then));
+      if (found.state !== remembered.NONE) {
+        if (found.error && !hinted()) return cannotKeep();
+        here.trouble = true;
+        return showGate();
+      }
+      if (await beginHere(then)) return;
+      // Another tab of this browser was faster: open what it made.
+    }
+    here.trouble = true;
+    showGate();
+  } finally {
+    starting = false;
+  }
+}
+$("go-start").addEventListener("click", () => void startHere());
+
+/** This browser saves nothing, and the front page says so under the button that was pressed. */
+function cannotKeep(said = copy.here.noStore) {
+  showGate();
+  refused("gate-note", said);
+}
+
+/**
+ * The first chat in this browser: one draw of eight words that nobody is shown yet (§7.5.4 rules 1 and 6). `false` where
+ * another tab made one in the same moment.
+ */
+async function beginHere(then) {
+  let holds = false;
+  try {
+    const db = await dbs.openDatabase({ onBlocked: () => notice("dbblocked", () => ({ body: copy.tabs.blocked, alarm: true })) });
+    try {
+      holds = await remembered.trial(db);
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    noteProblem(err);
+  }
+  if (!holds) {
+    cannotKeep();
+    return true;
+  }
+  let taken = false;
+  const phrase = passphrase.generatePhrase();
+  await withIdentity(
+    phrase,
+    async (s) => {
+      const record = await remembered.make({ scope: s.recordScope, master: enrolMaster, phrase });
+      forgetEnrolMaster(); // the offer that wants it belongs to a typed KEY
+      await s.roster.createLocal({ also: [remembered.first(record)] });
+    },
+    {
+      then,
+      drawn: true,
+      onFail: (err) => {
+        if (err?.reason === "identity_exists") return void (taken = true);
+        noteProblem(err);
+        cannotKeep(err?.reason === "memory" ? copy.unlock.memory : copy.here.noStore);
+      },
+    }
+  );
+  return !taken;
+}
+
+/** The record does not open, and its words were never saved: nothing of it can be read by anybody any more. */
+$("gate-delete").addEventListener("click", async () => {
+  if (!confirm(copy.ending.unsaved.ask)) return;
+  try {
+    const db = await dbs.openDatabase({ existingOnly: true });
+    try {
+      await vaults.forgetUnreadable(db, here.scope);
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    noteProblem(err);
+    return refused("gate-note", copy.here.silent);
+  }
+  await lookHere().then((found) => found.master?.fill(0));
+  showGate();
+});
+
+// ------------------------------------------------------------- a link opened inside another app
+
+function showInApp() {
+  text("inapp-title", copy.inapp.title);
+  text("inapp-what", copy.inapp.what);
+  text("inapp-first", copy.inapp.first);
+  text("inapp-copy", copy.inapp.copy);
+  text("inapp-here", copy.inapp.here);
+  show("inapp-link", false);
+  only("inapp");
+}
+$("inapp-here").addEventListener("click", () => showGate());
+$("inapp-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(pendingJoin);
+    text("inapp-copy", copy.pairing.copied);
+  } catch {
+    text("inapp-link", pendingJoin);
+    show("inapp-link");
+    text("inapp-copy", copy.pairing.copyManually);
+  }
+});
+
 // A link with an address of its own (`/how`), so that a search engine can follow it. Here a plain
 // press opens the app's own screen instead: leaving the page would lose an invite link on the way.
 $("go-how").addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  openHow(null);
+});
+$("menu-how").addEventListener("click", () => {
+  if (HELPED.has(shownScreen) && !dormant && !ghostInert) openHow(shownScreen);
+});
+$("how-back").addEventListener("click", () => leaveHow());
+
+function openHow(from) {
+  howFrom = from;
+  text("how-back", from ? copy.notices.close : copy.nav.toStart);
   only("how");
-});
-$("how-back").addEventListener("click", () => showGate());
-
-$("back-gate").addEventListener("click", () => showGate());
-$("regen").addEventListener("click", newCandidateSet);
-
-/**
- * ⚠️⚠️ BOTH ROUTES BACK CLEAR THE FIELD, AND THAT IS THE WHOLE OF D-084's FIX.
- * The retype is only evidence of anything while the phrase is off the screen, so
- * looking at it again has to cost the test again. Anything else — keeping what was
- * typed, or showing the phrase beside the field "just while they check" — puts the
- * answer back next to the question, which is what the layout was already doing.
- */
-const backToWriteItDown = () => {
-  $("retype").value = "";
-  text("retype-note", "");
-  confirmPasted = false;
-  only("write");
-};
-
-$("show-phrase").addEventListener("click", backToWriteItDown);
-$("back-setup").addEventListener("click", () => only("setup"));
-$("write-back").addEventListener("click", () => only("setup"));
-$("written").addEventListener("click", () => {
-  only("confirm");
-  $("retype").focus();
-});
-
-// §7.4: the escape hatch from the cap is a STRONGER phrase, not a weaker one. One
-// plain secondary link, no dialogue, no entropy explanation, no default change —
-// the register §7.6 uses for Ghost mode: present it, do not explain it.
-$("longer").addEventListener("click", () => {
-  words = passphrase.PHRASE_WORDS_LONG;
-  newCandidateSet();
-});
-
-/**
- * ⭐⭐⭐⭐ D-202 — THE ONE CLEARING IN THIS CLIENT THAT RUNS WITH NO IDENTITY OPEN, and
- * that is why it cannot go through `endHere`. §7.8's six steps end a SESSION: they stop
- * a delivery loop, overwrite key buffers, and clear stores under `local_key`. There is
- * no session here and never was one — the person is on the KEY-choosing screen because
- * they have no KEY. What is left of step 5 is the navigation, which is the only part
- * that was ever doing the work: `/ended?clear=1` answers with `Clear-Site-Data`.
- *
- * ⚠️⚠️ IT ASKS FIRST, IN `ending.thoroughConfirm`'s WORDS, AND THE WARNING IS NOT
- * CEREMONIAL. `Clear-Site-Data` takes the whole origin, so it takes ANOTHER KEY's
- * records if this browser holds any, and it resets §7.3.2's rollback check (rule 4).
- * ⭐ `ending.confirm` is deliberately NOT used with it: that one is about losing YOUR
- * messages, and this person has none — a warning that names a loss that cannot happen
- * is how a real warning stops being read.
- *
- * ⚠️ `location.replace`, never `assign` and never a link — §7.8 step 5.
- */
-$("cap-gone-go").addEventListener("click", () => {
-  if (!confirm(copy.ending.thoroughConfirm)) return;
-  location.replace(endings.ENDED_PATH_THOROUGH);
-});
-
-$("chosen").addEventListener("click", () => {
-  const picked = [...document.querySelectorAll('input[name="candidate"]')].find((r) => r.checked);
-  chosenPhrase = candidates[Number(picked?.value ?? 0)];
-  // ⚠️ THE GUARD AND THE DISABLED ATTRIBUTE ARE BOTH NEEDED AND NEITHER IS THE OTHER'S
-  // spare. `disabled` is the screen telling the truth; this is the handler surviving a
-  // press that reaches it anyway — D-202's `TypeError` was thrown on the line below.
-  if (!chosenPhrase) return;
-  confirmPasted = false;
-  $("retype").value = "";
-  text("retype-note", "");
-  text("chosen-phrase", forDisplay(chosenPhrase));
-  // §7.4 in two screens rather than one (D-084): write it down here, type it back
-  // next door, with the phrase off the screen.
-  only("write");
-});
-
-// §7.4: pasting is allowed and MUST be detected. It changes what happens next; it
-// does not block anything, and it must not be presented as a security risk — the
-// dialogue asks the user to confirm something the software cannot check.
-$("retype").addEventListener("paste", () => {
-  confirmPasted = true;
-});
-
-$("pasted-ok").addEventListener("click", () => finishSetup());
-
-$("confirmed").addEventListener("click", () => {
-  if (!passphrase.phraseMatches(chosenPhrase, $("retype").value)) {
-    // §7.4: on a wrong answer, show the phrase again and ask for it to be written
-    // down properly. A wallet-style spot check of two words out of eight catches a
-    // single transcription error only a quarter of the time; this is the whole
-    // phrase, and Phase 0.5 measured 24.4 s to type it at 90% accuracy.
-    refused("retype-note", copy.phrase.wrong);
-    // ⚠️ IT DOES NOT SEND THEM BACK TO THE PHRASE. §7.4 says to show it again on a
-    // wrong answer, and until D-084 that happened by the phrase never having left
-    // the screen. The offer is a button they choose, so that the second attempt is
-    // still a test rather than a transcription.
-    return;
-  }
-  if (confirmPasted) {
-    only("pasted");
-    return;
-  }
-  finishSetup();
-});
-
-async function finishSetup() {
-  const phrase = chosenPhrase;
-  typedTheKey = false;
-  await withIdentity(phrase, async (s) => {
-    await s.roster.create();
-    // §7.4's cap is "in the life of ONE SETUP" (D-202). This is the line that ends one,
-    // and it is INSIDE the callback so that only a roster that was actually created
-    // spends it — `withIdentity` swallows its own failures onto the KEY screen, so a
-    // clear after the await would also fire for a setup that never happened.
-    setupIsOver();
-  });
 }
+
+/** Back to what was there. Nothing was taken down meanwhile, so the chat went on, and so did a wait for the friend. */
+function leaveHow() {
+  const from = howFrom;
+  howFrom = null;
+  if (!session || !from) return showGate();
+  if (from === "home") return void openHome();
+  only(from);
+  if (from === "chat") toNewest(); // a message may have come while the help was read
+}
+$("back-gate").addEventListener("click", () => showGate());
 
 $("unlock").addEventListener("click", async () => {
   const typed = $("phrase-in").value;
@@ -1177,6 +1208,7 @@ $("unlock").addEventListener("click", async () => {
     // launch that fetched would make `roster_id` a daily signal.
     if (!(await s.roster.load())) await s.roster.load({ network: true, reason: rosterFlow.SETUP });
   });
+  if (session) $("phrase-in").value = ""; // after a mistake it stays, to be put right; once it has opened the chats it has no business in the page
 });
 
 // ------------------------------------------------------------- opening a session
@@ -1188,15 +1220,19 @@ $("unlock").addEventListener("click", async () => {
  * genuinely new identity are the same response, so this path says "try again" and
  * never quietly creates anything. The other direction is handled by the server: a
  * create against an existing identifier is refused rather than overwriting it.
+ *
+ * `then`: "home" for the list, "start" for a new chat, "join" for the link that is held. The browser that remembers (§7.5.4) comes
+ * through here too: with `expect`, the scope its record names, or with `drawn`, for a KEY that was drawn a moment ago. `onFail`
+ * takes what goes wrong instead of the KEY screen, which is no place for somebody who typed nothing.
  */
-async function withIdentity(secret, run) {
-  only("working");
-  text("working-note", copy.unlock.working);
+async function withIdentity(secret, run, { then = "home", expect = null, drawn = false, onFail = null } = {}) {
+  const proved = expect === null && !drawn; // a person typed the KEY, or gave their passkey
+  if (proved) showWorking(typeof secret === "string");
   // §4.2.2: whether this document is a client is decided fresh for each session. A
   // flag left `true` from a previous one would make `heard()` ignore every notice
   // for the life of the tab, silently.
   dormant = false;
-  await new Promise((r) => setTimeout(r, 20)); // let the panel paint before Argon2id
+  if (expect === null) await new Promise((r) => setTimeout(r, 20)); // let the panel paint before Argon2id
 
   let opened = null;
   try {
@@ -1227,7 +1263,6 @@ async function withIdentity(secret, run) {
       // the shared store is not answering and lowered when it does.
       onSlow: (slow) => void storeStalled(slow),
     });
-    const vault = vaults.openVault({ db, localKey: keys.localKey });
     // ⚠️⚠️ WHICH IDENTITY'S RECORDS THESE ARE, SAID IN THE NAME AND NOT ONLY IN THE
     // KEY THEY ARE SEALED UNDER (D-170). One browser is one database; `vault` makes
     // a record unreadable to another identity and does nothing to stop one
@@ -1235,6 +1270,18 @@ async function withIdentity(secret, run) {
     // identity, and both faults were the same fault: the quarantine list threw on
     // the unlock path, and the in-flight pairing record was overwritten.
     const recordScope = await vaults.identityDigest(keys.rosterId);
+    // §7.5.4 rule 3: what opened is the identity the record names, or nothing is shown.
+    if (expect !== null && recordScope !== expect) {
+      db.close();
+      throw new rosterFlow.RosterFailure("list_unreadable", "§7.5.4 rule 3: the record holds another identity's K_master");
+    }
+    // §7.5.4 rule 17: a tab that wakes up after its identity was ended writes nothing back, and says why.
+    const vault = vaults.openVault({
+      db, localKey: keys.localKey, scope: recordScope,
+      onEnded: () => void haltWith(copy.roster.failure.identity_ended),
+    });
+    // ⚠️ Only for a KEY or a passkey: a browser that opens by itself must not undo an ending.
+    if (proved) await vault.reopen();
     const quarantine = quarantineFlow.openQuarantine({ storage: vault.conversation, scope: recordScope });
     const roster = rosterFlow.openRoster({
       api,
@@ -1267,6 +1314,8 @@ async function withIdentity(secret, run) {
     };
     await run(opened);
     session = opened;
+    // §7.5.4: read from the store and not from the way in: a typed KEY may be the one this browser holds. ⚠️ Before the PIN, whose answer depends on it.
+    session.remembered = (await remembered.scopeIn(db)) === recordScope;
     // §4.3's second tier, read before the watcher below is armed. `attempt` is used
     // rather than `get` so that another identity's record in this browser is not read as
     // "no PIN yet" and quietly overwritten.
@@ -1275,6 +1324,15 @@ async function withIdentity(secret, run) {
     // exists; a KEY unlock says nothing either way, and both arrive here. One read
     // answers for both, and it is the store that answers.
     session.quickOn = (await session.vault.unlock.read(session.recordScope)) !== null;
+    session.keep = await readKeep();
+    // Until the words are saved this browser has the only copy, so it is asked not to clear it when the device runs out of room. The answer
+    // is not shown (ARCHITECTURE.md §4.2: it says little). ⚠️ Not in Firefox, which would put a question of its own on the screen.
+    if (session.remembered && isUnsaved() && !/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(noteProblem);
+    if (session.remembered) {
+      here = { state: remembered.OPENS, scope: recordScope, unsaved: isUnsaved(), empty: false, trouble: false, said: null };
+      hint(true);
+    }
+    if (proved) await vault.durable.delete(triesName(recordScope)); // the KEY is the answer to a forgotten PIN
     if (leaderDeferred) {
       leaderDeferred = false;
       await becameLeader();
@@ -1286,9 +1344,11 @@ async function withIdentity(secret, run) {
     // absent `onLock` as a deliberate statement that this mode has nothing to lock to —
     // true of Ghost and false here — so a change that dropped it would silently remove
     // the only gate that takes the derived keys out of memory.
+    //
+    // §7.5.4 rule 14 is the other mode with nothing to lock to: a browser that holds the KEY would open again by itself.
     lockWatch = lockFlow.watchIdleness({
       onCover: coverDue,
-      onLock: (reason) => void lockNow(reason),
+      ...(session.remembered ? {} : { onLock: (reason) => void lockNow(reason) }),
     });
 
     // ⚠️⚠️ ARCHITECTURE §4.2.2, AND IT COMES BEFORE THE JOIN DELIBERATELY. Another
@@ -1304,72 +1364,15 @@ async function withIdentity(secret, run) {
     // **which nothing, afterwards, can release**. The live tab sweeps; this one has no
     // business doing it twice, and every transaction it does not start is one it cannot
     // be frozen holding.
-    if (alreadyLive && !pendingJoin) {
+    if (alreadyLive && !pendingJoin && then === "home") {
       await showDormant();
       return;
     }
 
-    // ⚠️⚠️ D-170's TWO MIGRATIONS, AND THEY ARE BELOW THE DORMANT RETURN ON PURPOSE.
-    // §4.2.2 rule 1 says a dormant document "writes nothing to the store", and these
-    // write — so they belong here, with the other once-per-open housekeeping, and not
-    // beside the construction they are about. Each moves ONE record from a name every
-    // identity in this browser shared onto this identity's own, and each leaves a
-    // record it cannot open exactly where it is, because that record is another
-    // identity's and not this one's to remove.
-    await quarantineFlow.adoptLegacy(vault.conversation, recordScope);
-    await flow.adoptLegacyInFlight(vault.conversation, recordScope);
-    // D-171's third: the session record and the closed marker were named for the
-    // CHANNEL, and §3 gives both ends of a channel the same root. Unlike the two
-    // above there is no fixed name to look for, so it lists.
-    await store.adoptLegacyChannelRecords(db, vault.conversation, recordScope);
-
-    // §6.6 and §7.3.1a, both on the same occasion and for the same reason: these
-    // are the only two timers in the client, they both need `local_key`, and the
-    // app being opened is the only moment there is one. Nothing expires while the
-    // app is closed, which is why the copy says "the next time you open this".
-    await vault.messages.sweep(epochs.nowSeconds());
-    await forgetExpiredQuarantine();
-
-    // ⚠️⚠️ AN INVITATION TAKES THIS TAB OVER; IT IS NEVER HANDED ACROSS (§4.2.2 rule 3,
-    // rewritten — D-128). The rule said the opposite until it was tested on a phone: the
-    // arriving tab passed the link to the running one AND kept a copy for the case where
-    // the running one was frozen and never heard. When it was NOT frozen it heard, and
-    // consumed §2.1's single-use link — so "Move it to this tab" then followed an
-    // invitation that had already been spent, and refused.
-    //
-    // ⭐ THE REPAIR IS NOT AN ACKNOWLEDGEMENT, IT IS HAVING NOTHING TO ACKNOWLEDGE.
-    // A link that is only ever in one document cannot be spent twice, and no protocol
-    // between the tabs has to be right for that to hold. It is also what the person
-    // means: pointing a camera at a code is an instruction addressed to the tab that
-    // opened, which is the tab they are looking at.
-    //
-    // The one-live-client invariant is kept, not broken — the other tab is displaced,
-    // not joined. `wake()` is the same call the button makes, so the invited path and
-    // the pressed path are one path.
-    if (alreadyLive) {
-      tabs.announce("takeover");
-      tabs.wake();
-    }
-
-    // ⚠️ A JOINER NEEDS AN IDENTITY TOO AND THE LINK CANNOT WAIT LONG: §3's
-    // session lives a day, and a channel root with nowhere to be written is
-    // a conversation that disappears when the tab closes. So the link is held
-    // until there is a roster, and followed the moment there is one.
-    if (pendingJoin) {
-      const link = pendingJoin;
-      pendingJoin = null;
-      await runJoin(link);
-      return;
-    }
-    // §3.4.1b rule 7, and this line is the earliest it can go. `local_key` exists
-    // now for the first time, so the sealed pairing record is readable for the first
-    // time — before this point there is nothing to offer because nothing can be read.
-    //
-    // ⚠️ AFTER `pendingJoin` AND NOT BEFORE. A link the person has just followed is
-    // an instruction; a record found on disk is a question. The instruction wins, and
-    // `join` reuses the record itself when the two are the same pairing.
-    await offerToResume();
-    await openHome();
+    // §7.5.4 rule 15: the cover comes first, and everything below waits behind it. Nobody has shown yet who they are.
+    const goOn = () => settle({ alreadyLive, then });
+    if (expect !== null && session.pinRecord) await coverAtOpening(goOn);
+    else await goOn();
   } catch (err) {
     // ⚠️ READ BEFORE THE CLOSE, USED AFTER IT. `recordScope` is a prefix of a hash of
     // `roster_id` and no part of `K_master`, so holding it across a failed unlock
@@ -1378,13 +1381,108 @@ async function withIdentity(secret, run) {
     // a way out at all: the person is locked out precisely because `local_key` will
     // not open these rows.
     const scope = opened?.recordScope ?? null;
+    if (session !== null && session === opened) await stopEverything();
     opened?.tabs?.close();
     opened?.db?.close();
+    if (onFail) return void onFail(err);
     only("enter");
     void paintQuickEntry();
     refused("enter-note", describeIdentity(err));
     if (err?.reason === "record_unreadable" && scope) offerToForgetLocalHistory(scope);
   }
+}
+
+/**
+ * What an opened identity does next, once nothing stands in front of it. Every way in ends here: a typed KEY, a passkey, and the
+ * browser that remembers, whose PIN comes before it.
+ */
+async function settle({ alreadyLive, then }) {
+  const { vault, recordScope, db, tabs } = session;
+  // ⚠️⚠️ D-170's TWO MIGRATIONS, AND THEY ARE BELOW THE DORMANT RETURN ON PURPOSE.
+  // §4.2.2 rule 1 says a dormant document "writes nothing to the store", and these
+  // write — so they belong here, with the other once-per-open housekeeping, and not
+  // beside the construction they are about. Each moves ONE record from a name every
+  // identity in this browser shared onto this identity's own, and each leaves a
+  // record it cannot open exactly where it is, because that record is another
+  // identity's and not this one's to remove.
+  await quarantineFlow.adoptLegacy(vault.conversation, recordScope);
+  await flow.adoptLegacyInFlight(vault.conversation, recordScope);
+  // D-171's third: the session record and the closed marker were named for the
+  // CHANNEL, and §3 gives both ends of a channel the same root. Unlike the two
+  // above there is no fixed name to look for, so it lists.
+  await store.adoptLegacyChannelRecords(db, vault.conversation, recordScope);
+
+  // §6.6 and §7.3.1a, both on the same occasion and for the same reason: these
+  // are the only two timers in the client, they both need `local_key`, and the
+  // app being opened is the only moment there is one. Nothing expires while the
+  // app is closed, which is why the copy says "the next time you open this".
+  await vault.messages.sweep(epochs.nowSeconds());
+  await forgetExpiredQuarantine();
+
+  // ⚠️⚠️ AN INVITATION TAKES THIS TAB OVER; IT IS NEVER HANDED ACROSS (§4.2.2 rule 3,
+  // rewritten — D-128). The rule said the opposite until it was tested on a phone: the
+  // arriving tab passed the link to the running one AND kept a copy for the case where
+  // the running one was frozen and never heard. When it was NOT frozen it heard, and
+  // consumed §2.1's single-use link — so "Move it to this tab" then followed an
+  // invitation that had already been spent, and refused.
+  //
+  // ⭐ THE REPAIR IS NOT AN ACKNOWLEDGEMENT, IT IS HAVING NOTHING TO ACKNOWLEDGE.
+  // A link that is only ever in one document cannot be spent twice, and no protocol
+  // between the tabs has to be right for that to hold. It is also what the person
+  // means: pointing a camera at a code is an instruction addressed to the tab that
+  // opened, which is the tab they are looking at.
+  //
+  // The one-live-client invariant is kept, not broken — the other tab is displaced,
+  // not joined. `wake()` is the same call the button makes, so the invited path and
+  // the pressed path are one path.
+  if (alreadyLive) {
+    tabs.announce("takeover");
+    tabs.wake();
+  }
+
+  // §7.5.4 rule 10: a save that did not finish goes on by itself, once at each opening, whatever the opening is for.
+  if (isUnsaved() && session.roster.saving) void finishSaving();
+
+  // ⚠️ A JOINER NEEDS AN IDENTITY TOO AND THE LINK CANNOT WAIT LONG: §3's
+  // session lives a day, and a channel root with nowhere to be written is
+  // a conversation that disappears when the tab closes. So the link is held
+  // until there is a roster, and followed the moment there is one.
+  if (pendingJoin) {
+    const link = pendingJoin;
+    pendingJoin = null;
+    if (await clearTheWay(link)) {
+      pairingRun = runJoin(link);
+      return;
+    }
+  } else if (then === "start" && !(await flow.loadInFlight(pairingStore(), { api }))) {
+    pairingRun = runInitiate();
+    return;
+  }
+  // §3.4.1b rule 7, and this line is the earliest it can go. `local_key` exists
+  // now for the first time, so the sealed pairing record is readable for the first
+  // time — before this point there is nothing to offer because nothing can be read.
+  //
+  // ⚠️ AFTER `pendingJoin` AND NOT BEFORE. A link the person has just followed is
+  // an instruction; a record found on disk is a question. The instruction wins, and
+  // `join` reuses the record itself when the two are the same pairing.
+  //
+  // §7.5.4 rule 19: in a browser that remembers it is not a question either.
+  if (session.remembered) return carryOn();
+  await offerToResume();
+  await openHome();
+}
+
+/**
+ * An unfinished pairing goes on by itself (§7.5.4 rule 19). Where there is no chat yet it is all there is, so it gets the screen,
+ * and the link that nobody has opened is on it again. Otherwise it runs behind the list, with a line there that leads to it.
+ */
+async function carryOn() {
+  if (await flow.loadInFlight(pairingStore(), { api })) {
+    const quiet = session.roster.channels().length > 0;
+    pairingRun = runResume({ quiet });
+    if (!quiet) return;
+  }
+  await openHome();
 }
 
 /**
@@ -1559,14 +1657,6 @@ async function continueGhost() {
     await runJoin(link);
     return;
   }
-  // D-203: this person said "Start a private chat" two screens ago, and the card said what
-  // Ghost mode costs. `#ghost` is for whoever opened Ghost mode by its own name.
-  if (wantsChat) {
-    wantsChat = false;
-    warnNoCensus();
-    pairingRun = runInitiate();
-    return;
-  }
   await showGhostStart();
 }
 
@@ -1636,7 +1726,6 @@ let dormant = false;
  */
 async function showDormant() {
   dormant = true;
-  wantsChat = false; // the chats are open in another tab, which is a different question
   // ⚠️⚠️ D-168 — A DORMANT DOCUMENT STOPS BEING A WITNESS, and this is the one funnel every
   // path into dormancy goes through. Rule 1 says it writes nothing and touches `roster_id`
   // not at all, so its copy of the roster version stops being current the moment it gets
@@ -1660,6 +1749,9 @@ async function showDormant() {
 async function becomeDormant() {
   if (!session || dormant) return;
   session.tabs.standAside();
+  afterCover = null; // what waited behind a cover is the other tab's now
+  // §7.5.4 rule 19: the tab that takes over carries the pairing on, and it cannot be finished in two.
+  if (session.remembered) stopPairing("switching");
   clearPairingSurface();
   await showDormant();
 }
@@ -1675,13 +1767,232 @@ async function becomeDormant() {
  */
 async function useThisTab() {
   if (!session || !dormant) return;
-  session.tabs.announce("takeover");
-  session.tabs.wake();
-  dormant = false;
-  await openHome();
+  const move = async () => {
+    session.tabs.announce("takeover");
+    session.tabs.wake();
+    dormant = false;
+    // The other tab may have added a chat since, or saved the words, or begun to (§7.5.4 rule 10).
+    await session.roster.load();
+    here.unsaved = isUnsaved();
+    session.keep = await readKeep();
+    if (isUnsaved() && session.roster.saving) void finishSaving();
+    if (session.remembered) await carryOn();
+    else await openHome();
+    if (!pendingJoin) return;
+    const link = pendingJoin; // it was opened in this tab while it stood aside
+    pendingJoin = null;
+    await followLink(link);
+  };
+  // §7.5.4 rule 15: a tab that takes over is an opening like the others. ⛔ The store is asked, and not this tab: the other one may have set
+  // the PIN, or changed it, after this one stepped aside.
+  try {
+    session.pinRecord = await readPinRecord();
+  } catch (err) {
+    return void haltWith(describeIdentity(err));
+  }
+  if (session.remembered && session.pinRecord) await coverAtOpening(move);
+  else await move();
 }
 
 const isGhost = () => session?.mode === "ghost";
+
+/** §7.5.4: this browser has the only copy of the list, because the words are not saved yet. An ending is for good then. */
+const isUnsaved = (s = session) => s?.mode === "kept" && s.roster.authority === rosterFlow.LOCAL;
+
+// ------------------------------------------- §7.5.4 rules 9 to 13: the person saves the 8 words
+
+/**
+ * What this browser remembers of the question "Keep this chat?": `both`, both people have written in some chat here, and `no`, the
+ * person said "Not now". After `no` the chat does not ask again, and the box in the list stays (Hannu, 31.12.2026).
+ */
+const keepName = (scope) => `lpm.keep.${scope}`;
+const readKeep = async () =>
+  (session.remembered && isUnsaved() && (await session.vault.durable.attempt(keepName(session.recordScope))).value) || {};
+async function noteKeep(what) {
+  session.keep = { ...session.keep, ...what };
+  await session.vault.durable.set(keepName(session.recordScope), session.keep).catch(noteProblem); // then it asks once more, no worse
+}
+
+/** The card in the chat. It comes when both have written, which is when there is something to lose. */
+async function paintKeepCard(entry) {
+  const going = session;
+  if (isUnsaved()) {
+    const log = await going.messages.list(await rosters.rootHash(rootBytesOf(entry)));
+    if (session !== going || openEntry !== entry) return; // the person has gone on, and that chat asks for itself
+    const both = log.some((m) => m.dir === "out") && log.some((m) => m.dir === "in" && !m.failure);
+    if (both && !session.keep.both) await noteKeep({ both: true });
+    if (both && !session.keep.no && !$("composer").classList.contains("hidden")) {
+      if (!$("chat-keep").classList.contains("hidden")) return;
+      show("chat-keep", true);
+      return toNewest(); // the card takes room from the messages, and the newest one is what was being read
+    }
+  }
+  show("chat-keep", false);
+}
+
+const paintKeepBox = () => show("home-keep", isUnsaved() && Boolean(session.keep?.both));
+
+/** The chat that was open when the person went to save the words: the way back leads there. */
+let keepFrom = null;
+
+async function showWords() {
+  if (!isUnsaved()) return wordsGone();
+  if (shownScreen === "chat") keepFrom = openEntry;
+  else if (shownScreen === "home") keepFrom = null;
+  const words = await remembered.wordsHeld(session.db, session.recordScope);
+  if (!session || dormant) return; // another tab took over, or was locked, while the store was read
+  if (!words || !isUnsaved()) return wordsGone(); // or a save came to its end
+  text("words-title", copy.keep.words.title);
+  text("words-lead", copy.keep.words.lead);
+  text("words-once", copy.keep.words.once);
+  text("words-old", copy.keep.words.old);
+  text("words-nobody", copy.keep.words.nobody);
+  text("words-go", copy.keep.words.go);
+  text("words-not", copy.keep.notNow);
+  only("words");
+  // A space after each, so that what is selected and copied is the KEY as it is typed.
+  $("words-list").replaceChildren(...words.split(" ").map((w) => Object.assign(document.createElement("li"), { textContent: `${w} ` })));
+}
+
+/** The words are not in this browser any more, because another tab has saved them. */
+async function wordsGone() {
+  await session.roster.load();
+  here.unsaved = isUnsaved();
+  await leaveKeep();
+  notice("keptelsewhere", () => copy.keep.elsewhere);
+}
+
+async function leaveKeep() {
+  const entry = keepFrom;
+  keepFrom = null;
+  if (entry) await openConversation(entry);
+  else await openHome();
+}
+
+let asking = [0, 1]; // the positions of the two words that are asked for
+
+function showTwo() {
+  asking = remembered.twoOf(passphrase.PHRASE_WORDS);
+  text("two-title", copy.keep.two.title);
+  text("two-lead", copy.keep.two.lead);
+  text("two-a-label", copy.keep.two.word(asking[0] + 1));
+  text("two-b-label", copy.keep.two.word(asking[1] + 1));
+  text("two-note", "");
+  text("two-only", copy.keep.two.only);
+  text("two-server", copy.keep.two.server);
+  text("two-go", copy.keep.two.go);
+  text("two-back", copy.keep.two.back);
+  only("two");
+  $("two-a").focus();
+}
+
+/** Rule 11: two of the words, and then the save. ⚠️ They are read from the store again, and never kept in this page. */
+async function checkTwo() {
+  const words = (await remembered.wordsHeld(session.db, session.recordScope))?.split(" ");
+  if (!session || dormant) return;
+  if (!words) return wordsGone();
+  for (const [i, field] of ["two-a", "two-b"].entries()) {
+    if (passphrase.canonicalText($(field).value) === words[asking[i]]) continue;
+    refused("two-note", copy.keep.two.wrong(asking[i] + 1));
+    $(field).focus();
+    return;
+  }
+  await saveList();
+}
+
+/**
+ * Rule 9, with the record without its words in the transaction of the switch. False when this tab is not the one to say so any more:
+ * another tab can take the chats over while the server is answering. That tab finishes the save too, and hears "saved".
+ */
+async function promoteList() {
+  const going = session;
+  await going.roster.promote({ also: await remembered.withoutWords(going.db, going.recordScope) });
+  if (session !== going) return false;
+  here.unsaved = isUnsaved();
+  session.keep = {};
+  await going.vault.durable.delete(keepName(going.recordScope)).catch(noteProblem);
+  session.tabs.announce("saved", { id: TAB_ID });
+  return !dormant;
+}
+
+let saveTrouble = null; // why the last save did not finish, for the page that says so
+let promoting = false; // one save at a time in this tab: the one that goes on by itself, or the one that was pressed
+let promotion = null; // the save itself, for a deletion that has to wait for its end
+
+async function saveList() {
+  if (promoting) return;
+  promoting = true;
+  text("working-note", copy.keep.saving);
+  show("working-why", false);
+  only("working");
+  try {
+    if (await (promotion = promoteList())) await showPinSet(leaveKeep, "", { saved: true });
+  } catch (err) {
+    noteProblem(err);
+    saveTrouble = err;
+    if (session && !dormant) showSaveFailed();
+  } finally {
+    promoting = false;
+  }
+}
+
+function showSaveFailed() {
+  text("savefail-title", copy.keep.failTitle);
+  text("savefail-what", copy.keep.failWhat);
+  text("savefail-why", sentenceFor(saveTrouble));
+  text("savefail-again", copy.here.again);
+  text("savefail-back", copy.here.mine);
+  only("savefail");
+}
+
+/** Rule 10: the person asked for this save at an earlier visit, so it is not asked about again, and its end is said where they are. */
+async function finishSaving() {
+  if (promoting) return;
+  promoting = true;
+  clearNotice("notsaved");
+  try {
+    if (!(await (promotion = promoteList()))) return;
+    notice("kept", () => copy.keep.saved);
+    await repaintKeep();
+  } catch (err) {
+    noteProblem(err);
+    const again = () => ({ label: copy.here.again, onClick: () => void finishSaving() });
+    if (session && !dormant) notice("notsaved", () => ({ body: copy.keep.failTitle, actions: [{ note: copy.keep.failWhat, buttons: [again()] }] }));
+  } finally {
+    promoting = false;
+  }
+}
+
+/** The words have just stopped being here, and the screen on show may offer them. */
+async function repaintKeep() {
+  if (shownScreen === "home") await openHome();
+  else if (shownScreen === "chat" && openEntry) await showConversationState(openEntry);
+  else if (["words", "two", "savefail"].includes(shownScreen)) await leaveKeep();
+  if (shownScreen) barMode(shownScreen);
+}
+
+$("keep-show").addEventListener("click", () => void showWords());
+$("home-keep-show").addEventListener("click", () => void showWords());
+$("save-words").addEventListener("click", () => void showWords());
+$("choose-pin").addEventListener("click", () => {
+  const entry = shownScreen === "chat" ? openEntry : null;
+  void showPinSet(() => (entry ? openConversation(entry) : openHome()));
+});
+$("keep-not").addEventListener("click", async () => {
+  await noteKeep({ no: true });
+  show("chat-keep", false);
+});
+$("words-not").addEventListener("click", async () => {
+  await noteKeep({ both: true, no: true }); // the box in the list is the way back to them
+  await leaveKeep();
+});
+$("words-go").addEventListener("click", () => showTwo());
+$("two-go").addEventListener("click", () => void checkTwo());
+for (const field of ["two-a", "two-b"]) $(field).addEventListener("keydown", (e) => e.key === "Enter" && void checkTwo());
+for (const field of ["two-a", "two-b"]) $(field).addEventListener("input", () => text("two-note", ""));
+$("two-back").addEventListener("click", () => void showWords());
+$("savefail-again").addEventListener("click", () => void saveList());
+$("savefail-back").addEventListener("click", () => void leaveKeep());
 
 /**
  * §3.4.1c: where this identity remembers its own invite links.
@@ -1844,6 +2155,17 @@ async function heard(message) {
   // handled elsewhere, and it is the one message that means something here.
   if (ghostInert) return;
 
+  // §7.5.4 rule 16: another tab was locked, so this one asks for the KEY too. ⚠️ Before the next line: a dormant tab still holds
+  // what opens the chats, and "Move the chat to this tab" would show them.
+  if (message.kind === "locked") {
+    if (session.remembered) {
+      await closeSession();
+      here = nothingHere();
+      toKeyScreen(lockSaid(lockFlow.MANUAL));
+    }
+    return;
+  }
+
   // ⚠️ A DORMANT DOCUMENT ACTS ON NOTHING — ARCHITECTURE §4.2.2. Every notice below asks
   // this tab to re-read a conversation, adjust what it is delivering, or follow an
   // invitation, and a document that has declined to be a client must do none of those.
@@ -1900,6 +2222,16 @@ async function heard(message) {
       await session.roster.load();
       await openHome();
     }
+    return;
+  }
+  if (message.kind === "saved") {
+    // §7.5.4 rule 12: the words have been saved in another tab, so no tab shows them any more.
+    const showing = ["words", "two", "savefail"].includes(shownScreen);
+    await session.roster.load();
+    here.unsaved = isUnsaved();
+    session.keep = {};
+    await repaintKeep();
+    if (showing) notice("keptelsewhere", () => copy.keep.elsewhere);
     return;
   }
   if (message.kind === "roster") {
@@ -1985,6 +2317,8 @@ async function watch(hash) {
 async function stopEverything() {
   lockWatch?.stop();
   lockWatch = null;
+  dropCover();
+  stopPairing("switching"); // it writes through the session that goes away here, and its record stays for the next opening
 
   /*
     ⚠️⚠️ THE `await` IS THE FUNCTION, AND ITS ABSENCE WAS A DEFECT THIS COMMENT
@@ -2051,22 +2385,26 @@ async function stopEverything() {
  * fragment carries it to the ending page — which is the only place it can go, since
  * step 3 has just cleared every store that could have held it.
  */
-async function endHere({ thorough = false } = {}) {
+async function endHere({ thorough = false, mode = null, farewell = null, forGood = isUnsaved() } = {}) {
   const going = session;
   if (!going) return;
   const outcome = await endings.endSession({
     client: going.tabs,
     keys: keysOf(going),
     thorough,
-    mode: going.mode,
+    mode: mode ?? going.mode,
     stopDelivery: async () => {
       await stopEverything();
     },
-    prepareStorage: () => planFor(going, { thorough }),
+    prepareStorage: () => planFor(going, { thorough, forGood }),
     clearStorage: (prepared) => clearFor(going, { thorough, prepared }),
     // §7.8.1's wording follows the census, and `flow/ending.js` puts the answer in
     // the fragment for the ending page to read. Nothing to compute here.
-    navigate: (to) => location.replace(to),
+    // `farewell` is the last thing, and only the network's part of it (§7.5.4 rule 18): by now nothing is left in this browser.
+    navigate: async (to) => {
+      await farewell?.();
+      location.replace(to);
+    },
   });
   return outcome;
 }
@@ -2094,7 +2432,7 @@ async function endBecauseAnotherTabDid() {
   await endings.endSession({
     client: null,
     keys: keysOf(going),
-    mode: going.mode,
+    mode: isUnsaved(going) ? "unsaved" : going.mode,
     stopDelivery: async () => {
       await stopEverything();
     },
@@ -2102,6 +2440,50 @@ async function endBecauseAnotherTabDid() {
     clearStorage: (prepared) => clearFor(going, { thorough: false, prepared }),
     navigate: (to) => location.replace(to),
   });
+}
+
+/** The three things of a farewell that need the network. Each gets a few seconds, because the person is waiting to go. */
+const FAREWELL_MS = 8000;
+const within = (ms, work) =>
+  Promise.race([work, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("no answer in time"), { reason: "offline" })), ms))]);
+
+/**
+ * "Delete my chats from this browser", where the words were never saved (§7.5.4 rule 18). ⚠️ A deletion and not an ending: nothing
+ * can bring these chats back, so the friends are told, which an ending never does.
+ *
+ * ⚠️ The link that is out, and a list that a save had begun to send, go BEFORE the local deletion: both need the KEY, and after
+ * it nobody has it. The friends are told AFTER it, from what this tab holds in memory, so a network that does not answer can
+ * keep nothing here alive.
+ */
+async function deleteHere() {
+  if (!confirm(`${copy.ending.unsaved.ask}\n\n${copy.ending.unsaved.tell}`)) return;
+  const going = session;
+  if (!going) return;
+  $("end-unsaved").disabled = true;
+  try {
+    stopPairing("cancelled");
+    await within(FAREWELL_MS, flow.abandon({ api, storage: pairingStore() })).catch(noteProblem);
+    let mode = "unsaved";
+    // ⚠️ A save that is on its way comes to its end first. Its list would reach the server after the request to delete it, and stay there.
+    await within(FAREWELL_MS, Promise.resolve(promotion).catch(() => {})).catch(() => (mode = "server"));
+    try {
+      await within(FAREWELL_MS, going.roster.withdraw());
+    } catch (err) {
+      noteProblem(err);
+      mode = "server";
+    }
+    const friends = going.roster.channels().map((entry) => ({ ...entry }));
+    await endHere({ mode, forGood: true, farewell: () => within(FAREWELL_MS, tellThemAll(friends)).catch(noteProblem) });
+  } finally {
+    $("end-unsaved").disabled = false;
+  }
+}
+
+/** Does this browser hold another identity whose words were never saved? The thorough ending takes it too, and has to say so. */
+async function unsavedBesides() {
+  const other = await remembered.read(session.db);
+  other.master?.fill(0);
+  return other.unsaved && other.scope !== session.recordScope;
 }
 
 /**
@@ -2122,9 +2504,9 @@ async function endBecauseAnotherTabDid() {
  * plan nothing. Only the ordinary Kept ending needs the key, and it is the only one
  * that was silently deleting nothing without this.
  */
-async function planFor(going, { thorough }) {
+async function planFor(going, { thorough, forGood = isUnsaved(going) }) {
   if (going.mode === "ghost" || thorough) return null;
-  return going.vault.planEnding();
+  return going.vault.planEnding({ forGood });
 }
 
 async function clearFor(going, { thorough, prepared = null }) {
@@ -2150,8 +2532,11 @@ async function clearFor(going, { thorough, prepared = null }) {
     // has used haamu* rather than a secret, and the thorough ending's own control
     // promises to take the whole origin.
     langs.forget();
+    hint(false);
   } else {
+    // It takes §7.5's record and §7.5.4's with the rows, in one transaction, and leaves the mark that keeps other tabs from writing.
     await going.vault.endSession(prepared);
+    if (going.remembered) hint(false);
     /**
      * §7.8: the ordinary ending clears device unlock state in Kept mode, and §7.5's
      * record is exactly that.
@@ -2167,7 +2552,6 @@ async function clearFor(going, { thorough, prepared = null }) {
      * is gone, which is the half this client controls. `copy.quick.offKeeps` is where
      * that asymmetry is said out loud.
      */
-    await going.vault.unlock.forget(going.recordScope);
   }
   going.tabs.close(); // releases the census lock — this document is done
   going.db.close();
@@ -2204,8 +2588,27 @@ async function lockNow(reason) {
   // arriving by a fourth route, this time caused by the client itself.
   if (isGhost()) return coverNow(reason);
 
+  // §7.5.4 rule 16: a browser that holds the KEY itself is locked by forgetting it, or the next visit would open the chats again.
+  // ⚠️ First, and said when it fails: a lock that only looked like one is worse than none. After five wrong PINs the count is
+  // in the store as well, so a record that could not be removed still asks for the KEY.
+  if (session?.remembered) {
+    try {
+      await session.vault.forgetRemembered();
+    } catch (err) {
+      if (reason !== lockFlow.WRONG_PIN) return refused("lock-note", describeIdentity(err));
+      noteProblem(err);
+    }
+    hint(false);
+    here = nothingHere();
+    session.tabs.announce("locked");
+  }
+  if (await closeSession()) toKeyScreen(lockSaid(reason));
+}
+
+/** The session closes and nothing is deleted. Gives back whether there was one. */
+async function closeSession() {
   const locked = await stopEverything();
-  if (!locked) return;
+  if (!locked) return false;
   coveredFrom = null; // §4.3's cover is gone with the session it was over
   // ⚠️⚠️ §7.5's ENROLMENT COPY GOES WITH THE DERIVED SET. A lock that dropped the five
   // derived values and left `K_master` standing would be a lock that changed nothing —
@@ -2214,8 +2617,20 @@ async function lockNow(reason) {
   endings.overwriteKeys(locked.keys);
   locked.tabs.close(); // a locked tab must not hold the connections for the others
   locked.db.close();
+  return true;
+}
+
+/**
+ * "Ask for my KEY instead", and "Open with another KEY". What this browser remembers stays: in the first case the person has only
+ * forgotten the PIN, in the second they said that they want in with another one.
+ */
+async function closeForKey(note) {
+  if (await closeSession()) toKeyScreen(note);
+}
+
+function toKeyScreen(note) {
   $("phrase-in").value = "";
-  text("enter-note", lockSaid(reason));
+  text("enter-note", note);
   only("enter");
   // ⚠️⚠️ §7.5 IS OFFERED AFTER A LOCK AND THAT IS THE WHOLE POINT OF THE FEATURE. §4.3's
   // lock drops the derived keys and costs an Argon2id to lift; this is what that lift is
@@ -2258,6 +2673,8 @@ function lockSaid(reason) {
  * hands sits next to it, and it is the ending.
  */
 function coverNow(reason, { from = null } = {}) {
+  covering = true;
+  show("notices", false); // a line above the cover can name a friend, or open what is behind it
   pinWrong = 0;
   pinSlowUntil = 0;
   // ⚠️ WHERE TO GO BACK TO, CAPTURED BEFORE THE COVER REPLACES IT. A cover tears nothing
@@ -2290,7 +2707,9 @@ function coverNow(reason, { from = null } = {}) {
   const hasQuick = Boolean(session?.quickOn) && !ghost;
   text("covered-ask", hasPin && hasQuick ? copy.pin.coverAskBoth : hasPin ? copy.pin.coverAsk : copy.pin.coverAskQuick);
   text("covered-note", "");
+  // ⚠️ Not in a browser that remembers: the sentence promises a KEY after 24 hours, and there nobody is asked (§7.5.4 rule 14).
   prose("covered-what", ghost ? copy.lock.coveredWhat : copy.lock.coveredWhatKept);
+  show("covered-what", !session?.remembered);
   // ⚠️ THE LIFT BUTTON NAMES WHAT IS BEHIND THE COVER, AND THAT IS NOT ALWAYS ONE THING.
   // `coveredFrom` was captured four lines up precisely because a cover is a screen with a
   // screen underneath it; the label is the one place that fact reaches the reader.
@@ -2439,15 +2858,94 @@ function coverSaid(reason) {
  * conversation that was open is still built, still connected and still correct — and
  * landing somebody on the list after they proved who they are would make the cover feel
  * like a lock, which is the one impression this tier may not give.
+ *
+ * What wanted to be on the screen meanwhile comes first (`behind`), and before that what waited for the PIN itself (`afterCover`).
  */
+const AS_IT_WAS = new Set(["progress", "verify", "failure", "paste", "dormant", "how"]);
+
 async function coverLifted() {
   clearPinBoxes("covered-boxes");
   text("covered-note", "");
   pinWrong = 0;
   lockWatch?.uncovered();
-  if (coveredFrom === "chat" && openEntry) only("chat");
+  const next = afterCover;
+  const waiting = behind;
+  const from = coveredFrom;
+  dropCover();
+  if (next) {
+    try {
+      await next();
+    } catch (err) {
+      await haltWith(describeIdentity(err));
+    }
+    return;
+  }
+  if (waiting && waiting !== "home") only(waiting);
+  else if (!waiting && from === "chat" && openEntry) only("chat");
+  else if (!waiting && AS_IT_WAS.has(from)) only(from);
   else await backToStart();
+  if (pendingJoin && session && !dormant) {
+    const link = pendingJoin;
+    pendingJoin = null;
+    await followLink(link);
+  }
+}
+
+/** The cover is gone, with or without an answer. Nothing is shown by it: the caller says what comes next. */
+function dropCover() {
+  covering = false;
+  behind = null;
+  afterCover = null;
   coveredFrom = null;
+  show("notices");
+}
+
+/** What the opening goes on with once the PIN is right (§7.5.4 rule 15). */
+let afterCover = null;
+
+/** ⛔ Nothing of a chat is built before this is passed: `next` holds all of it. */
+async function coverAtOpening(next) {
+  if ((await wrongPinsKept()) >= pinFlow.WRONG_BEFORE_LOCK) return lockNow(lockFlow.WRONG_PIN);
+  lockWatch?.cover();
+  coverNow(lockFlow.REOPENED);
+  afterCover = next;
+}
+
+/**
+ * §7.5.4 rule 15's last sentence: a page is covered when it is LEFT. A page that the browser brings back whole (its back button)
+ * would otherwise show the chats for a moment, and in some browsers for longer.
+ */
+window.addEventListener("pagehide", () => {
+  if (!session?.remembered || !session.pinRecord || covering || dormant) return;
+  lockWatch?.cover();
+  coverNow(lockFlow.REOPENED);
+});
+
+/**
+ * The wrong PINs of a browser that remembers, kept in the store (§7.5.4 rule 16). ⛔ In memory, a reload would give five new tries,
+ * and a PIN has four to eight digits.
+ */
+const triesName = (scope) => `lpm.pintries.${scope}`;
+
+async function wrongPinsKept() {
+  const got = await session.vault.durable.attempt(triesName(session.recordScope));
+  if (!got.found) return 0;
+  return got.ours && Number.isInteger(got.value?.n) ? got.value.n : pinFlow.WRONG_BEFORE_LOCK;
+}
+
+/** ⚠️ Counted before the PIN is compared, so closing the page between the two is no way to an uncounted try. */
+async function countPinTry() {
+  const name = triesName(session.recordScope);
+  for (;;) {
+    const { value, token } = await session.vault.durable.read(name);
+    const n = (value?.n ?? 0) + 1;
+    try {
+      await session.vault.durable.write(name, { n }, token);
+      return n;
+    } catch (err) {
+      if (!(err instanceof dbs.WriteConflict)) throw err; // another tab counted: read again
+    }
+  }
 }
 
 /**
@@ -2519,6 +3017,8 @@ async function readPinRecord() {
   // will not open is another identity's or is damaged, and reading either as "no PIN
   // yet" would silently offer to overwrite it. Only `ours` counts as a PIN.
   const got = await session.vault.durable.attempt(pinRecordName(session.recordScope));
+  // A damaged one in a browser that remembers: there is a PIN, and nobody can give it. The KEY opens instead (§7.5.4 rule 15).
+  if (got.found && !got.ours && session.remembered) return { unreadable: true };
   return got.ours ? got.value : null;
 }
 
@@ -2617,9 +3117,15 @@ function clearPinBoxes(id) {
  * no chat yet. Until 30.12.2026 the second was missing, and "Ghost mode" on the front page
  * led to a screen with no way back.
  */
-async function showPinSet(after = null, why = "") {
+async function showPinSet(after = null, why = "", { saved = false } = {}) {
   pinAfter = after;
-  text("pin-set-title", copy.pin.title);
+  // §7.5.4 rule 13: in a browser that opens the chats by itself a PIN is offered, never demanded, and only once the words are saved.
+  const offer = Boolean(session?.remembered) && !session.pinRecord;
+  show("pin-set-saved", saved);
+  text("pin-set-saved-what", saved ? copy.keep.saved : "");
+  show("pin-set-forgot", offer);
+  text("pin-set-forgot", offer ? copy.pin.forgot : "");
+  text("pin-set-title", offer ? copy.pin.offer : copy.pin.title);
   /**
    * D-200 — why this screen is here, when an act rather than an arrival brought somebody
    * to it.
@@ -2628,17 +3134,17 @@ async function showPinSet(after = null, why = "") {
    * refusal slot would be cleared by the first keystroke (`forgetRefusal` below) and
    * would read as an error until then.
    */
-  text("pin-set-why", why);
-  show("pin-set-why", Boolean(why));
+  text("pin-set-why", offer ? copy.pin.without : why);
+  show("pin-set-why", offer || Boolean(why));
   // ⚠️ `prose` RATHER THAN `text`, because the lead now carries D-110's disclosure on
   // the two thresholds — `text()` writes `textContent`, so the marker would reach the
   // reader as literal square brackets.
-  prose("pin-set-lead", copy.pin.lead);
+  prose("pin-set-lead", offer ? copy.pin.withOne : copy.pin.lead);
   text("pin-set-ask", copy.pin.ask);
   text("pin-set-confirm-ask", copy.pin.confirmAsk);
   text("pin-set-note", "");
   text("pin-set-go", copy.pin.save);
-  text("pin-set-what", isGhost() ? copy.pin.whatGhost : copy.pin.what);
+  text("pin-set-what", isGhost() || offer ? copy.pin.whatGhost : copy.pin.what);
   text("pin-set-warn", copy.pin.warn);
   // ⚠️ BOTH ROWS, not just the confirmation. `savePin` refuses on two counts, and the
   // length refusal leaves BOTH rows standing — so an edit to either one can be the edit
@@ -2647,8 +3153,9 @@ async function showPinSet(after = null, why = "") {
   paintPinBoxes("pin-set-boxes", pinFlow.PIN_MAX, forgetRefusal);
   paintPinBoxes("pin-set-confirm", pinFlow.PIN_MAX, forgetRefusal);
   if (session?.pinRecord) pinBack = backToStart;
+  else if (offer) pinBack = after ?? openHome;
   else pinBack = isGhost() && !(await session.ghost.channel()) ? leaveGhost : null;
-  text("pin-set-cancel", pinBack === leaveGhost ? copy.nav.toStart : copy.nav.cancel);
+  text("pin-set-cancel", offer ? copy.keep.notNow : pinBack === leaveGhost ? copy.nav.toStart : copy.nav.cancel);
   show("pin-set-cancel", Boolean(pinBack));
   only("pin-set");
 }
@@ -2676,6 +3183,7 @@ async function savePin() {
   const record = await pinFlow.record(chosen);
   record.len = chosen.length;
   await writePinRecord(record);
+  if (session.remembered) await session.vault.durable.delete(triesName(session.recordScope));
   clearPinBoxes("pin-set-boxes");
   clearPinBoxes("pin-set-confirm");
   const next = pinAfter;
@@ -2697,12 +3205,32 @@ async function savePin() {
  * screen as the deliberate way out.
  */
 async function liftCover() {
+  if (lifting) return;
+  lifting = true;
+  try {
+    await tryPin();
+  } finally {
+    lifting = false;
+  }
+}
+let lifting = false; // one try at a time, or two presses would be compared and one counted
+
+async function tryPin() {
   if (pinSlowUntil && Date.now() < pinSlowUntil) {
     refused("covered-note", copy.pin.slow);
     return;
   }
   const typed = readPinBoxes("covered-boxes");
+  if (session?.remembered) {
+    try {
+      pinWrong = (await countPinTry()) - 1;
+    } catch (err) {
+      return refused("covered-note", describeIdentity(err)); // a try that cannot be counted is not made
+    }
+    if (pinWrong >= pinFlow.WRONG_BEFORE_LOCK) return lockNow(lockFlow.WRONG_PIN);
+  }
   if (await pinFlow.matches(session?.pinRecord ?? null, typed)) {
+    if (session.remembered) await session.vault.durable.delete(triesName(session.recordScope)).catch(noteProblem);
     await coverLifted();
     return;
   }
@@ -2789,6 +3317,8 @@ function coverDue(reason) {
     coverNow(reason);
     return;
   }
+  // §7.5.4 rule 14: a browser that remembers and has no PIN has nothing to ask for, at any age.
+  if (session?.remembered) return void lockWatch?.uncovered();
   if (!isGhost()) void lockNow(reason);
 }
 
@@ -2798,8 +3328,10 @@ async function haltWith(message) {
   if (halted) {
     endings.overwriteKeys(halted.keys);
     halted.tabs.close();
+    halted.db?.close();
   }
   only("failure");
+  text("failure-title", copy.list.title); // ⚠️ nothing about a pairing, which is what this heading says otherwise
   text("failmsg", message);
   text("failcode", "");
   text("fail-back", copy.nav.toStart);
@@ -2882,6 +3414,7 @@ async function unlockRecordsHere() {
       existingOnly: true,
       onBlocked: () => notice("dbblocked", () => ({ body: copy.tabs.blocked, alarm: true })),
     });
+    await vaults.sweepEnded(db, tabsFlow.anyClientIsOpen); // §7.5.4 rule 17's marks, once no tab needs them
     const rows = await vaults.unlockRecords(db);
     return rows
       .map(({ scope, record }) => ({ scope, ...(passkeyFlow.decodeRecord(record) ?? {}) }))
@@ -3012,7 +3545,7 @@ function quickRefusal(reason) {
  * sat through, and setup is already the heaviest screen in the product.
  */
 async function quickOfferDue() {
-  if (isGhost() || !session || !enrolMaster) return false;
+  if (isGhost() || !session || !enrolMaster || session.remembered) return false; // §7.5.4 rule 13: there it is a PIN or nothing
   if (!passkeyFlow.available()) return false;
   if (await quickAsked()) return false;
   return (await session.vault.unlock.read(session.recordScope)) === null;
@@ -3207,13 +3740,40 @@ function showPinOff() {
 }
 
 function paintQuickSetting() {
-  const possible = !isGhost() && passkeyFlow.available();
+  const possible = !isGhost() && !session?.remembered && passkeyFlow.available();
   show("quick-set", possible);
   show("quick-note", possible);
   if (!possible) return;
   const on = Boolean(session?.quickOn);
   text("quick-set", on ? copy.quick.settingOff : copy.quick.settingOn);
   text("quick-note", on ? copy.quick.settingNoteOn : copy.quick.settingNote);
+}
+
+/**
+ * §7.5.4: what the list offers depends on where the KEY is. In a browser that remembers and has no saved words, everything that
+ * would ask for a KEY is absent, and there is one deletion, which is for good (rule 18).
+ */
+function paintListControls() {
+  const unsaved = isUnsaved();
+  const mine = Boolean(session?.remembered);
+  const pin = !unsaved; // where a browser remembers and has no PIN yet, the same control offers one
+  for (const id of ["check", "check-note", "lock-row", "lock-note", "end-here", "end-clear", "go-panic-home"]) show(id, !unsaved);
+  show("change-pin", pin);
+  show("pin-note", pin);
+  show("end-unsaved", unsaved);
+  show("other-key", mine);
+  show("other-key-note", mine);
+  const offer = mine && !session.pinRecord;
+  text("change-pin", offer ? copy.pin.title : copy.pin.change);
+  text("pin-note", offer ? copy.pin.without : copy.pin.changeNote);
+  text("home-keep-title", copy.keep.listTitle);
+  text("home-keep-what", copy.keep.listWhat);
+  text("home-keep-show", copy.keep.show);
+  paintKeepBox();
+  text("end-unsaved", copy.ending.unsaved.control);
+  text("other-key", copy.here.otherKey);
+  text("other-key-note", copy.here.otherKeyNote);
+  text("server-list", unsaved ? copy.here.server : copy.server.list);
 }
 
 function showQuickOff() {
@@ -3295,6 +3855,8 @@ $("pin-off-go").addEventListener("click", async () => {
  */
 async function runPanicWipe(phrase) {
   const keys = await rosterFlow.identity(phrase);
+  // §7.5.4 rule 7: the server has never heard of a list that was not saved. It is here, and is deleted here.
+  if (!session && here.unsaved && (await vaults.identityDigest(keys.rosterId)) === here.scope) return { onlyHere: true };
   const roster = rosterFlow.openRoster({
     api,
     keys,
@@ -3316,18 +3878,22 @@ async function runPanicWipe(phrase) {
 }
 
 /**
- * What this browser still holds of the identity that was just emptied. Its own copy of the list is what the next KEY typed here would open, so
- * without this the chats came back on the screen after "This device has been cleared" (31.12.2026). With a session open, the ending
- * that follows does it. Gives back whether it is true.
+ * What this browser still holds of the identity that was just emptied. Its own copy of the list is what the next KEY typed here would open, or
+ * what a browser that remembers opens without asking, so without this the chats came back on the screen after "This device has been
+ * cleared" (31.12.2026). With a session open, the ending that follows does it. Gives back whether it is true.
  */
 async function clearThisBrowserOf(keys) {
   if (session) return true;
+  const scope = await vaults.identityDigest(keys.rosterId);
   let db = null;
   try {
     db = await dbs.openDatabase({ existingOnly: true });
-    const vault = vaults.openVault({ db, localKey: keys.localKey });
-    await vault.endSession();
-    await vault.unlock.forget(await vaults.identityDigest(keys.rosterId));
+    const wasRemembered = (await remembered.scopeIn(db)) === scope;
+    await vaults.openVault({ db, localKey: keys.localKey, scope }).endSession();
+    if (wasRemembered) {
+      hint(false);
+      here = nothingHere();
+    }
     return true;
   } catch (err) {
     if (err?.reason === dbs.NO_DATABASE) return true; // haamu has never been opened here
@@ -3773,6 +4339,14 @@ function renderWarnings() {
  * conversations are gone; it does not need to be true for long to do its damage.
  */
 async function openHome() {
+  // §7.5.4: somebody who pressed Start and went back has nothing here yet, and an empty list with controls would say otherwise.
+  if (isUnsaved() && session.roster.channels().length === 0 && !(await flow.loadInFlight(pairingStore(), { api }))) {
+    if (await closeSession()) {
+      here.empty = true;
+      showGate();
+    }
+    return;
+  }
   // ⚠️⚠️ §4.3's SECOND TIER IS MANDATORY, AND THIS IS THE DOOR IT STANDS IN. Every Kept
   // path that reaches a conversation list comes through here — the ordinary unlock, a
   // resumed pairing, a joiner who has just finished one — so one check covers all of
@@ -3792,7 +4366,9 @@ async function openHome() {
    * than a new stored state — and what makes turning §7.5 off in a browser with no PIN
    * land back here, by this same line, with nothing to keep in step.
    */
-  if (session && !isGhost() && !session.pinRecord && !session.quickOn) {
+  // ⛔ NOT IN A BROWSER THAT REMEMBERS (§7.5.4 rule 13): before the words are saved a forgotten PIN would have no way back at all,
+  // and after it the PIN is offered once and not demanded.
+  if (session && !isGhost() && !session.pinRecord && !session.quickOn && !session.remembered) {
     await showPinSet(openHome);
     return;
   }
@@ -3834,6 +4410,7 @@ async function openHome() {
   // ⚠️ The `aria-label` STAYS even though the text alone would now name it. It is what
   // `probe-accessible-names` reads, and dropping it would make the name depend on
   // whether `openHome()` has run yet — which on the boot path it has not.
+  paintListControls();
   $("create").setAttribute("aria-label", copy.list.start);
   text("create-label", copy.list.start);
   // ⚠️ ROUND 19'S SECOND DOOR, AND IT SAYS THE SAME SENTENCE ON PURPOSE. The ＋ and this
@@ -3949,15 +4526,6 @@ async function openHome() {
 
   renderWarnings();
   await renderQuarantine();
-  if (wantsChat) {
-    wantsChat = false;
-    // ⚠️ NOT OVER AN INVITE LINK THAT IS STILL OUT. `offerToResume` has just offered to
-    // carry on with it, and starting another one here would throw it away unasked.
-    if (!(await flow.loadInFlight(pairingStore(), { api }))) {
-      pairingRun = runInitiate();
-      return;
-    }
-  }
   only("home");
 }
 
@@ -3969,7 +4537,7 @@ async function openHome() {
  * there is not.
  */
 async function backToStart() {
-  if (!session) return showGate(); // the deletion on the front page has no session, and this button did nothing after it
+  if (!session) return showGate(); // it was closed under this screen: another tab upgraded the app, or deleted the chats
   if (!isGhost()) return openHome();
   const entry = await session.ghost.channel();
   if (!entry) return showGhostStart();
@@ -4318,8 +4886,14 @@ async function showConversationState(entry) {
   // The obligations it carried are met by `unverified` below, which still refuses to
   // call the conversation insecure, and by `terms["six-digits"]`, which states
   // positively what the check is for.
-  prose("unverified-what", copy.verification.unverified);
+  text("unverified-ask", copy.verification.ask);
+  text("unverified-what", copy.verification.unverified);
   text("verify-now", copy.verification.check);
+  text("keep-title", copy.keep.title);
+  text("keep-what", copy.keep.what);
+  text("keep-show", copy.keep.show);
+  text("keep-not", copy.keep.notNow);
+  await paintKeepCard(entry);
   text("chat-verified", verified ? copy.verification.verified : "");
 
   /**
@@ -4352,6 +4926,17 @@ async function showConversationState(entry) {
  * a third way. Deduplicate on the id, seeded from what is already on disk.
  */
 async function storeIncoming(hash, entry, messages) {
+  try {
+    return await keepIncoming(hash, entry, messages);
+  } catch (err) {
+    // ⛔ What could not be stored is not known either. The ids are noted before the write, so the next reading took the message for an old one,
+    // reported it as stored, and the server deleted the only copy (01.01.2027). The store says what is known, at the next reading.
+    seen.delete(hash);
+    throw err;
+  }
+}
+
+async function keepIncoming(hash, entry, messages) {
   const known = seen.get(hash) ?? new Set(await knownIds(hash));
   seen.set(hash, known);
   const root = entry ? rootBytesOf(entry) : null;
@@ -4438,6 +5023,22 @@ async function storeIncoming(hash, entry, messages) {
   if (root && closes === false) await store.clearClosed(session.backend, scopeOfRecords(), root);
   return stored;
 }
+
+/**
+ * §6.6 while haamu stays open. Until 01.01.2027 messages went only when it was opened, so a tab that nobody closed showed them for as long
+ * as it stood there, and a browser that remembers has no lock that would close it.
+ *
+ * ⚠️ Only where the page is on the screen: a telephone freezes a page that leaves it, and with it whatever its store was doing (ARCHITECTURE.md §4.2.3).
+ */
+const EXPIRY_MS = 5 * 60 * 1000;
+async function expireNow() {
+  const going = session;
+  if (!going || dormant || ghostInert || document.visibilityState !== "visible") return;
+  const gone = await going.messages.sweep(epochs.nowSeconds());
+  if (gone > 0 && session === going && watching) await renderLog(watching);
+}
+setInterval(() => void expireNow().catch(noteProblem), EXPIRY_MS);
+document.addEventListener("visibilitychange", () => void expireNow().catch(noteProblem));
 
 const knownIds = async (hash) => (await session.messages.list(hash)).map((m) => m.msgId).filter(Boolean);
 
@@ -4590,10 +5191,12 @@ async function deliver(body) {
   // copies do not expire simultaneously" — which is honest and is in the copy.
   const hash = await rosters.rootHash(rootBytesOf(openEntry));
   const record = { dir: "out", firstSeen: epochs.nowSeconds(), sentAt: sent.sentAt, text: body };
-  await session.messages.append(hash, record);
+  // ⛔ It has gone out. A browser that cannot store it, or read its own log below, must not make that "not sent": the person would send it again.
+  await session.messages.append(hash, record).catch(noteProblem);
   line(body, "mine", stamp(record));
   // Any tab may send, so any tab may be the one with something new on disk.
   session.tabs.announce("messages", { id: TAB_ID, channel: hash });
+  await paintKeepCard(openEntry).catch(noteProblem);
   // ⚠️ D-168 — SENDING IS A ROSTER WRITE WHENEVER §6.3's GENERATION MOVES, so this is one
   // of the two places a second device announces itself, and the person is on the chat
   // screen when it does. `#notices` sits above every screen for exactly this reason; what
@@ -4965,6 +5568,8 @@ async function keepChat(result) {
 async function succeed(result) {
   // §2.1.2 rule 4, and D-124: the link and its symbol are spent the moment this runs.
   clearPairingSurface();
+  clearNotice("resume");
+  if (quietly && !lookingAtPairings()) return; // the chat is in the list, and this person is in another one
   const entry = isGhost() ? await session.ghost.channel() : session.roster.channel(result.channelRoot);
   paired = { ...entry, rootBytes: result.channelRoot };
 
@@ -4986,6 +5591,12 @@ async function succeed(result) {
    * lands in the caller's `failWith`, which is the honest place for it: a decision
    * screen offered over a channel that was not stored is a decision about nothing.
    */
+  // §7.5.4 rule 20: the chat opens first, with a line on top of it until the digits are compared. §3.5's alarm stands there too.
+  if (session.remembered) {
+    const opening = paired;
+    paired = null;
+    return openConversation(opening);
+  }
   showSas(result.sas);
   showPairingTripwire(Boolean(paired.tripwire));
   only("verify");
@@ -5030,11 +5641,10 @@ function showPairingTripwire(on) {
 function showSas(digits) {
   text("sas", digits.replace(/(\d{3})(\d{3})/, "$1 $2"));
   text("sas-ask", copy.pairing.sas);
-  // ⚠️ `sas-how` and `sas-later-note` ARE GONE AND THEIR ADVICE IS NOT (D-110).
-  // Three paragraphs of correct guidance sat on a screen whose whole job is to ask
-  // one question and take one of three answers. Both moved into
-  // `terms["six-digits"]`, which this sentence marks — so the person who wants the
-  // reasoning gets all of it, and the person who just wants to answer can.
+  text("sas-how", copy.verification.how);
+  // ⚠️ THREE PARAGRAPHS OF ADVICE ARE GONE FROM HERE AND THEIR WORDS ARE NOT (D-110). `sas-how` above is one line, and it is back since a chat
+  // opens before this page (§7.5.4 rule 20): the chat is the one place where the digits must not be read out. The reasoning is in
+  // `terms["six-digits"]`, which the sentence below marks.
   prose("sas-what", copy.pairing.sasWhat);
 }
 
@@ -5133,7 +5743,15 @@ function failWith(err) {
   // the session and then leave this screen themselves. Without this line the abort fell into
   // `paused` below, whose offer read the record before it was gone, and the list then said
   // "The invite link is still good" about a link that the person had just cancelled.
-  if (err?.reason === "cancelled") return;
+  if (err?.reason === "cancelled" || err?.reason === "switching") return;
+
+  // §7.5.4 rule 19: a pairing that went on by itself says how it ended on the list, not over the chat that is being read.
+  if (quietly && shownScreen !== "progress") {
+    clearPairingSurface();
+    clearNotice("resume");
+    if (!flow.endsThePairing(err)) return void offerToResume({ interrupted: true, failure: err?.reason ?? "" });
+    return notice("pairing-over", () => copy.pairing.failure[err?.reason] ?? copy.pairing.failureUnknown);
+  }
 
   // ⭐⭐⭐ FEEDBACK 17: IF THE INVITE LINK IS ON SCREEN AND THE PAIRING IS ONLY
   // INTERRUPTED, DO NOT TAKE THE PERSON OFF IT. Hannu lost his invite link to a
@@ -5200,7 +5818,8 @@ function failWith(err) {
   const written = copy.pairing.failure[err?.reason];
   text("failmsg", written ?? (paused ? copy.pairing.interruptedUnknown : copy.pairing.failureUnknown));
   text("failcode", detailOf(err));
-  text("fail-back", session && !isGhost() ? copy.nav.toConversations : copy.nav.toStart);
+  const leadsToList = session && !isGhost() && (paused || !isUnsaved() || session.roster.channels().length > 0);
+  text("fail-back", leadsToList ? copy.nav.toConversations : copy.nav.toStart);
 
   // Rule 11 does not merely permit the offer here, it requires it: "it MUST stop
   // polling, keep the record, and present rule 2's carry-on offer". Without this the
@@ -5335,9 +5954,72 @@ function friendIsHere() {
   show("friend-away", false);
 }
 
-async function runInitiate({ as = "link" } = {}) {
-  const spoken = as === "code";
-  only("progress");
+/**
+ * Is the pairing that runs one that nobody is looking at? In a browser that remembers it goes on by itself (§7.5.4 rule 19), behind the
+ * list, and a line there leads to it.
+ */
+let quietly = false;
+const lookingAtPairings = () => ["home", "progress"].includes(covering ? (behind ?? coveredFrom) : shownScreen);
+
+/** Stop the pairing that is running. `switching`: its record stays, for the next one or the next opening. */
+function stopPairing(reason) {
+  controller?.abort(Object.assign(new Error(reason), { reason }));
+}
+
+/** Cancel the one that is out, and its link. `false` where the friend has this chat by now: then the run finishes and shows it. */
+async function cancelPairing() {
+  // ⚠️ THE REASON IS LOAD-BEARING (round 5). A plain `new Error("cancelled")` has the useless name "Error", and the diagnostics
+  // panel then printed `problem  Error` on a device where the person had done nothing but change their mind. See `noteProblem`.
+  stopPairing("cancelled");
+  // §3.4.1: "On abandonment, send DELETE" — otherwise a claimable link stays alive
+  // for its full lifetime, which since D-136 is a DAY rather than ten minutes. That
+  // is what turned this from housekeeping into the thing the feature leans on.
+  if ((await flow.abandon({ api, storage: pairingStore() })) === "too_late") return false;
+  // §2.1.2 rule 4 / D-124, and this path is why the rule is worth having: the person
+  // is looking at the link when they press cancel.
+  clearPairingSurface();
+  clearNotice("resume");
+  return true;
+}
+
+/**
+ * §3.4.1b rule 5: one pairing at a time. A second one ends the first and its link, so the person is asked before that, and not
+ * where the link is the one that is being set up already. `false`: stay where you are.
+ */
+async function clearTheWay(link = null) {
+  if (isGhost()) return true;
+  if ((await flow.wouldReplace(pairingStore(), { api, link })) && !confirm(copy.pairing.second)) return false;
+  if (!busyPairing) return true;
+  const before = shownScreen;
+  stopPairing("switching");
+  await pairingRun?.catch(() => {});
+  return shownScreen !== "verify" || before === "verify"; // the friend was faster, and that chat is on the screen now
+}
+
+/** "Start a new chat", from the list and from the menu. */
+async function startAnother() {
+  if (await clearTheWay()) pairingRun = runInitiate();
+}
+
+/** The name in the bar, on the page of a pairing: to the list, and the pairing goes on behind it. */
+async function leaveRunning() {
+  quietly = true;
+  await openHome();
+  await offerToResume();
+}
+
+/** Under a pairing that shows no link: the ways off this page, which has none of its own. */
+function paintWaitRow({ cancel = false } = {}) {
+  const chats = Boolean(session?.remembered) && session.roster.channels().length > 0;
+  text("wait-list", copy.nav.toConversations);
+  text("wait-cancel", copy.pairing.cancel);
+  show("wait-list", chats);
+  show("wait-cancel", cancel);
+  show("wait-row", chats || cancel);
+}
+
+/** The page of a link that is being made. Painted before there is an identity too, so a press on Start answers at once. */
+function paintMaking({ spoken = false } = {}) {
   // ⚠️ THE OFFER IS SUPERSEDED THE MOMENT A PAIRING STARTS BY ANY OTHER ROUTE. A
   // notice is a sibling of the panels, so `only()` does not touch it — a real-browser
   // probe caught the completed six digits sitting under a live "Carry on / Cancel
@@ -5357,7 +6039,8 @@ async function runInitiate({ as = "link" } = {}) {
   show("friend-away", false);
   text("link-keep", isGhost() ? copy.pairing.keepOpen.ghost : "");
   show("link-keep", isGhost());
-  text("code-keep", isGhost() ? copy.pairing.code.keep.ghost : copy.pairing.code.keep.kept);
+  const keeps = copy.pairing.code.keep;
+  text("code-keep", isGhost() ? keeps.ghost : session?.remembered ? keeps.remembered : keeps.kept);
   text("link-once", copy.pairing.linkIsOnce);
   paintSendRow();
   text("cancel", copy.pairing.cancelLink);
@@ -5366,6 +6049,31 @@ async function runInitiate({ as = "link" } = {}) {
   // 11). A progress step says what the wait is FOR, not what the machine is doing.
   const preparing = spoken ? copy.pairing.code.step : copy.pairing.step.preparing;
   setSteps([preparing, copy.pairing.waiting, copy.pairing.step.finishing], preparing);
+  paintWaitRow();
+}
+
+/** The link is there: the box with it, and the one step that is left. */
+function showLink(link) {
+  text("link", link);
+  text("wait-title", copy.pairing.waiting);
+  text("wait-body", copy.pairing.comeBack);
+  // The box below the link says the one step that is left, so the list steps aside.
+  show("steps", false);
+  show("linkbox");
+  markStep(copy.pairing.waiting);
+}
+
+function friendCame() {
+  markStep(copy.pairing.step.finishing);
+  text("wait-title", copy.pairing.step.finishing);
+  text("wait-body", "");
+}
+
+async function runInitiate({ as = "link" } = {}) {
+  const spoken = as === "code";
+  quietly = false;
+  paintMaking({ spoken });
+  only("progress");
   controller = new AbortController();
   busyPairing = true;
   // D-085 and feedback 2 — see `measurements.link`. The clock starts here because
@@ -5390,13 +6098,7 @@ async function runInitiate({ as = "link" } = {}) {
         if (e.type === "proof") measurements.proof = { ms: e.ms, bits: e.bits };
         if (e.type === "link") {
           measurements.link = { ms: Math.round(performance.now() - startedAt), what: "making it" };
-          text("link", e.link);
-          text("wait-title", copy.pairing.waiting);
-          text("wait-body", copy.pairing.comeBack);
-          // The box below the link says the one step that is left, so the list steps aside.
-          show("steps", false);
-          show("linkbox");
-          markStep(copy.pairing.waiting);
+          showLink(e.link);
         }
         if (e.type === "code") {
           // ⚠️ LABELLED APART FROM THE LINK'S, like the joiner's is. It is the same
@@ -5407,11 +6109,7 @@ async function runInitiate({ as = "link" } = {}) {
           show("codebox");
           markStep(copy.pairing.waiting);
         }
-        if (e.type === "claimed") {
-          markStep(copy.pairing.step.finishing);
-          text("wait-title", copy.pairing.step.finishing);
-          text("wait-body", "");
-        }
+        if (e.type === "claimed") friendCame();
         if (e.type === "not_durable") warnNotDurable();
       },
     });
@@ -5422,7 +6120,7 @@ async function runInitiate({ as = "link" } = {}) {
     // the other half, and without it a person who pressed a button we offered them
     // sees "Pairing did not complete" flash past on the way to the thing they asked
     // for.
-    if (err?.reason !== "switching") failWith(err);
+    failWith(err);
   } finally {
     busyPairing = false;
   }
@@ -5447,15 +6145,8 @@ function showCode(spoken) {
   }
 }
 
-async function runJoin(fragment) {
-  // §2.1's strip, SECOND. `takeLinkFromUrl` did it at the read, which is what the
-  // section actually asks for; this line stays because it costs nothing and it is
-  // the one that covers a link reaching here by some route that did not come
-  // through the address bar. It must never be the only one again — see the note on
-  // `takeLinkFromUrl` for what "only one" cost.
-  history.replaceState(null, "", location.pathname);
-
-  only("progress");
+/** The friend's page. Painted before there is an identity too, as `paintMaking` is. */
+function paintJoining() {
   // Same reason as `runInitiate` — and this is the route the probe came in on, since
   // opening your own link is now a resumption rather than a join.
   clearNotice("resume");
@@ -5466,6 +6157,21 @@ async function runJoin(fragment) {
   friendIsHere();
   const { checking, claiming, waitingOther, done } = copy.pairing.step;
   setSteps([checking, claiming, waitingOther, done], checking);
+  paintWaitRow();
+}
+
+async function runJoin(fragment) {
+  // §2.1's strip, SECOND. `takeLinkFromUrl` did it at the read, which is what the
+  // section actually asks for; this line stays because it costs nothing and it is
+  // the one that covers a link reaching here by some route that did not come
+  // through the address bar. It must never be the only one again — see the note on
+  // `takeLinkFromUrl` for what "only one" cost.
+  history.replaceState(null, "", location.pathname);
+
+  quietly = false;
+  paintJoining();
+  only("progress");
+  controller = new AbortController();
   busyPairing = true;
   const startedAt = performance.now();
   try {
@@ -5473,6 +6179,7 @@ async function runJoin(fragment) {
       api,
       link: fragment,
       storage: pairingStore(),
+      signal: controller.signal,
       // §3.4.1c rule 1: consulted before any claim and before §3.5's judgement.
       links: linksFor(),
       keep: keepChat,
@@ -5483,12 +6190,12 @@ async function runJoin(fragment) {
           // is seconds — and an unlabelled row would let somebody copy a joiner's
           // 21 ms in answer to a question about a four-second wait.
           measurements.link = { ms: Math.round(performance.now() - startedAt), what: "opening it" };
-          markStep(waitingOther);
+          markStep(copy.pairing.step.waitingOther);
           friendAwaySoon();
         }
         if (e.type === "revealed") {
           friendIsHere();
-          markStep(done);
+          markStep(copy.pairing.step.done);
         }
         if (e.type === "not_durable") warnNotDurable();
       },
@@ -5546,9 +6253,7 @@ function entryByRoot(root) {
 // event, and `runInitiate` now takes options. `{ as }` off a PointerEvent is
 // `undefined` and would default correctly today — which is exactly the kind of
 // accident that stops being correct the first time an option gains a truthy default.
-$("create").addEventListener("click", () => {
-  pairingRun = runInitiate();
-});
+$("create").addEventListener("click", () => void startAnother());
 
 // The same act from the bar's menu, for the person who does not find a floating button.
 // ⚠️ THE HANDLER IS DUPLICATED RATHER THAN THE CLICK FORWARDED. `$("create").click()`
@@ -5559,10 +6264,9 @@ $("menu-create").addEventListener("click", () => {
   // refusing it is the guard, because a hidden control is one `classList` change away
   // from being a live one and this project has already learned that a rule stated at a
   // single call site is not a rule.
-  if (GATED.has(shownScreen)) return;
-  // D-203: with nobody signed in there is nowhere to keep a chat yet, so ask that first.
-  if (!session) return showKeep();
-  pairingRun = runInitiate();
+  if (GATED.has(shownScreen) || dormant || ghostInert) return;
+  if (!session) return void startHere();
+  void startAnother();
 });
 
 /**
@@ -5656,14 +6360,23 @@ let busyPairing = false;
  * a session that is still live, which is §3.4.1's abandonment with no DELETE.
  */
 async function followLink(link) {
-  if (busyPairing) {
+  if (covering && session?.mode === "kept") {
+    pendingJoin = link; // §7.5.4 rule 15: the PIN first. `coverLifted` follows it.
+    return;
+  }
+  if (busyPairing && !quietly) {
     notice("linkbusy", () => copy.openLink.busy);
     return;
   }
   if (!session) {
     pendingJoin = link;
-    showGate();
+    showArrival();
     return;
+  }
+  if (dormant) {
+    // The chats are open in another tab, and a link is an instruction to this one (§4.2.2 rule 3).
+    pendingJoin = link;
+    return useThisTab();
   }
   // §7.6 holds one conversation per tab, so a link arriving in a tab that already
   // has one is told where it can go rather than silently ignored.
@@ -5675,7 +6388,7 @@ async function followLink(link) {
       return;
     }
   }
-  await runJoin(link);
+  if (await clearTheWay(link)) pairingRun = runJoin(link);
 }
 
 /**
@@ -5813,25 +6526,12 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
-$("cancel").addEventListener("click", async () => {
-  // ⚠️ THE REASON IS LOAD-BEARING AND IT IS NEW (round 5). This threw a plain
-  // `new Error("cancelled")`, whose `name` is the useless string "Error", and the
-  // diagnostics panel then printed `problem  Error` — permanently, on a device
-  // where the person had done nothing but change their mind. See `noteProblem`:
-  // pressing cancel is not a fault and is no longer recorded as one.
-  const cancelled = new Error("cancelled");
-  cancelled.reason = "cancelled";
-  controller?.abort(cancelled);
-  // §3.4.1: "On abandonment, send DELETE" — otherwise a claimable link stays alive
-  // for its full lifetime, which since D-136 is a DAY rather than ten minutes. That
-  // is what turned this from housekeeping into the thing the feature leans on.
-  // "too_late": the friend has this chat by now. The run finishes and shows it.
-  if ((await flow.abandon({ api, storage: pairingStore() })) === "too_late") return;
-  // §2.1.2 rule 4 / D-124, and this path is why the rule is worth having: the person
-  // is looking at the link when they press cancel.
-  clearPairingSurface();
-  await backToStart();
-});
+const cancelHere = async () => {
+  if (await cancelPairing()) await backToStart();
+};
+$("cancel").addEventListener("click", cancelHere);
+$("wait-cancel").addEventListener("click", cancelHere);
+$("wait-list").addEventListener("click", () => void leaveRunning());
 
 $("copy-code").addEventListener("click", async () => {
   try {
@@ -5842,15 +6542,7 @@ $("copy-code").addEventListener("click", async () => {
   }
 });
 
-$("cancel-code").addEventListener("click", async () => {
-  const cancelled = new Error("cancelled");
-  cancelled.reason = "cancelled";
-  controller?.abort(cancelled);
-  // "too_late": the friend has this chat by now. The run finishes and shows it.
-  if ((await flow.abandon({ api, storage: pairingStore() })) === "too_late") return;
-  clearPairingSurface();
-  await backToStart();
-});
+$("cancel-code").addEventListener("click", cancelHere);
 
 /**
  * §2.1.2's symbol, drawn on request (rule 3) and put away again by the same control.
@@ -5898,9 +6590,7 @@ $("to-qr").addEventListener("click", () => {
  */
 $("to-code").addEventListener("click", async () => {
   if (!confirm(copy.pairing.toCodeConfirm)) return;
-  const switching = new Error("switching");
-  switching.reason = "switching";
-  controller?.abort(switching);
+  stopPairing("switching");
   const deleted = flow.abandon({ api, storage: pairingStore() });
 
   await pairingRun?.catch(() => {});
@@ -5979,8 +6669,14 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
   // not — feedback 16. And when the invite link is still on screen (`failure`), the
   // reassurance is redundant: the person can SEE the link, so the notice needs to say
   // only what happened and offer the two buttons.
+  // And a fourth in a browser that remembers: nothing closed and nothing stopped, haamu is waiting behind the list (§7.5.4 rule 19).
+  const goesOn = Boolean(session?.remembered) && !interrupted;
   const said = () =>
-    failure !== null
+    goesOn
+      ? initiator
+        ? copy.pairing.pausedTitle
+        : copy.pairing.step.waitingOther
+      : failure !== null
       ? (copy.pairing.failure[failure] ?? copy.pairing.interruptedUnknown)
       : interrupted
         ? initiator
@@ -5996,9 +6692,11 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
         buttons: [
           {
             label: copy.pairing.resume.go,
-            onClick: async () => {
+            onClick: () => {
               clearNotice("resume");
-              await runResume();
+              if (!busyPairing) return void (pairingRun = runResume());
+              quietly = false; // it is going on already, and this only brings its page to the front
+              only("progress");
             },
           },
           // An answered pairing (§3.3, 0.9.36) is not offered for cancelling: the friend may have the chat.
@@ -6008,8 +6706,9 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
                 {
                   label: initiator ? copy.pairing.inflight.cancel : copy.pairing.inflight.forget,
                   onClick: async () => {
-                    await flow.abandon({ api, storage: pairingStore() }).catch(() => {});
+                    await cancelPairing().catch(() => {});
                     clearNotice("resume");
+                    if (isUnsaved() && shownScreen === "home") await openHome(); // with no chat either, that is the front page
                   },
                 },
               ]),
@@ -6032,16 +6731,29 @@ async function offerToResume({ interrupted = false, failure = null } = {}) {
  * notice sat on screen (rule 4), or a joiner whose claim never landed. The person
  * goes back to the list, having been told nothing alarming about a link nobody
  * touched.
+ *
+ * In a browser that remembers (§7.5.4 rule 19) nobody pressed anything to come here: with `quiet` it runs behind the list, and a
+ * link that nobody has opened is shown again, because the person may have closed haamu before sending it.
  */
-async function runResume() {
-  only("progress");
-  text("progress-title", copy.pairing.title);
-  show("steps");
-  show("linkbox", false);
-  show("codebox", false);
-  friendIsHere();
+async function runResume({ quiet = false } = {}) {
+  quietly = quiet;
+  const byItself = Boolean(session?.remembered);
+  const held = byItself ? await flow.loadInFlight(pairingStore(), { api }) : null;
+  const joining = held?.role === pairings.ROLE_JOINER;
+  if (byItself && joining) paintJoining();
+  else if (byItself) paintMaking({ spoken: held?.spoken });
+  else {
+    show("linkbox", false);
+    show("codebox", false);
+    show("steps");
+    friendIsHere();
+    text("progress-title", copy.pairing.title);
+  }
   const { waitingOther, done } = copy.pairing.step;
-  setSteps([copy.pairing.waiting, waitingOther, done], copy.pairing.waiting);
+  setSteps([copy.pairing.waiting, waitingOther, done], joining ? waitingOther : copy.pairing.waiting);
+  paintWaitRow({ cancel: Boolean(held) && !held.peer });
+  if (quiet) await offerToResume();
+  else only("progress");
   controller = new AbortController();
   busyPairing = true;
   try {
@@ -6051,13 +6763,28 @@ async function runResume() {
       links: linksFor(),
       keep: keepChat,
       signal: controller.signal,
+      origin: byItself ? location.origin : null,
       onEvent: (e) => {
+        if (e.type === "link") {
+          showLink(e.link);
+          paintWaitRow(); // the box has its own way to cancel
+        }
         if (e.type === "claimed") markStep(waitingOther);
+        if (e.type === "claimed" && !joining) friendCame();
         if (e.type === "revealed") markStep(done);
         if (e.type === "not_durable") warnNotDurable();
       },
     });
-    if (!result) return void (await backToStart());
+    if (!result && joining) {
+      // The link was opened here and never answered the server: the same link again, which is still good.
+      busyPairing = false;
+      return void (await runJoin(pairings.buildLink(location.origin, held.linkSecret)));
+    }
+    if (!result) {
+      clearNotice("resume");
+      if (!quietly) await backToStart();
+      return;
+    }
     await succeed(result);
   } catch (err) {
     failWith(err);
@@ -6090,9 +6817,14 @@ $("end-here").addEventListener("click", async () => {
 });
 
 $("end-clear").addEventListener("click", async () => {
-  if (!confirm(`${copy.ending.confirm}\n\n${copy.ending.thoroughConfirm}`)) return;
+  // §7.5.4 rule 18: it takes everything in this browser, and one of those things may be somebody's only copy.
+  const besides = (await unsavedBesides()) ? [copy.ending.unsaved.other] : [];
+  if (!confirm([copy.ending.confirm, copy.ending.thoroughConfirm, ...besides].join("\n\n"))) return;
   await endHere({ thorough: true });
 });
+
+$("end-unsaved").addEventListener("click", () => void deleteHere());
+$("other-key").addEventListener("click", () => void closeForKey(""));
 
 // ----------------------------------------------------------- §7.6, as controls
 
@@ -6124,7 +6856,6 @@ const goGhost = async () => {
 };
 
 $("go-ghost").addEventListener("click", goGhost);
-$("keep-tab-go").addEventListener("click", goGhost);
 
 // ⚠️ "BACK" HAS TO UNDO `openGhost`, not merely navigate away from it. Reaching
 // this screen minted a session id and a pickle key into `sessionStorage`, and a tab
@@ -6138,6 +6869,7 @@ async function leaveGhost() {
     going.tabs.close();
     await going.ghost.discard();
   }
+  await lookHere(hinted() ? undefined : FIRST_VISIT_MS).then((found) => found.master?.fill(0));
   showGate();
 }
 $("ghost-back").addEventListener("click", () => void leaveGhost());
@@ -6177,7 +6909,10 @@ $("uncover").addEventListener("click", () => void liftCover());
 // list screen's control runs and it carries the same sentence, because it is the same
 // act: the person asked for the KEY. ⛔ NOT `WRONG_PIN` — nothing was mistyped, and that
 // sentence tells somebody their device was in another pair of hands.
-$("covered-key").addEventListener("click", () => void lockNow(lockFlow.MANUAL));
+// In a browser that remembers, it does not make the browser forget: this person only does not remember the PIN.
+$("covered-key").addEventListener("click", () =>
+  session?.remembered ? void closeForKey(lockSaid(lockFlow.MANUAL)) : void lockNow(lockFlow.MANUAL)
+);
 $("covered-quick").addEventListener("click", () => void liftCoverWithQuick());
 
 // §4.3's second tier, chosen. `savePin` returns to whatever asked for it.
@@ -6251,6 +6986,12 @@ $("panic-go").addEventListener("click", async () => {
   } finally {
     $("panic-go").disabled = false;
   }
+  $("panic-phrase").value = "";
+  if (result.onlyHere) {
+    await openMine();
+    if (session) await deleteHere();
+    return;
+  }
   // ⚠️ AND THEN THIS DEVICE ENDS TOO. A wipe that left the conversations on screen
   // here would be the one device it certainly reached still showing them.
   //
@@ -6264,7 +7005,8 @@ $("panic-go").addEventListener("click", async () => {
   if (session) await endHere({ thorough: false });
   else {
     only("failure");
-    text("failure-title", copy.panic.control); // the heading of this panel is about a pairing otherwise
+    text("failure-title", copy.panic.control);
+    text("fail-back", copy.nav.toStart);
     text("failmsg", [copy.panic.done, result.cleared && copy.panic.cleared, describeTelling(result), copy.panic.reach].filter(Boolean).join(" "));
     text("failcode", "");
   }
@@ -6292,7 +7034,8 @@ $("verify-now").addEventListener("click", async () => {
   if (!openEntry) return;
   revisiting = openEntry;
   showSas(await pairings.shortAuthString(rootBytesOf(openEntry)));
-  text("sas-ask", copy.verification.checkLater);
+  // Where the chat opened before anybody saw the digits (§7.5.4 rule 20), this is their first time on the screen.
+  if (!session.remembered) text("sas-ask", copy.verification.checkLater);
   // ⚠️⚠️ D-167 — THE EVIDENCE COMES FROM THE CHANNEL HERE, not from a pairing result.
   // There is no `result` on this path: the pairing happened at some earlier moment, in
   // some earlier session, possibly on another device. §7.3.1 rule 7 is what carried the
@@ -6757,13 +7500,7 @@ function paintCopy() {
   // class caught by a reader for the second round running.
   text("gate-title", copy.start.title);
   text("gate-promise", copy.start.promise);
-  text("keep-title", copy.keep.title);
-  text("keep-key", copy.keep.key);
-  text("keep-key-what", copy.keep.keyWhat);
-  text("keep-tab", copy.keep.tab);
-  text("keep-tab-what", copy.keep.tabWhat);
-  text("keep-have", copy.keep.have);
-  text("keep-back", copy.nav.toStart);
+  text("gate-shared", copy.start.shared);
   text("how-title", copy.product.title);
   prose("how-what", copy.product.what);
   prose("how-server-read", copy.server.cannotRead);
@@ -6771,7 +7508,10 @@ function paintCopy() {
   prose("how-server-meta", copy.server.metadata);
   text("how-ghost-title", copy.ghost.title);
   text("how-ghost", copy.ghost.offerWhat);
-  text("how-back", copy.nav.toStart);
+  text("how-back", howFrom ? copy.notices.close : copy.nav.toStart);
+  text("menu-how", copy.product.title);
+  text("how-more", copy.product.more);
+  $("how-more").href = document.documentElement.lang === "fi" ? "/fi/how" : "/how";
   text("go-panic", copy.panic.fromGate);
   text("go-panic-home", copy.panic.fromGate);
 
@@ -6799,29 +7539,6 @@ function paintCopy() {
   text("cancel-code", copy.pairing.cancel);
 
   // §7.4 — choosing, writing down, and typing back (three screens since D-084).
-  text("setup-choose", copy.phrase.choose);
-  text("chosen", copy.phrase.use);
-  text("regen", copy.phrase.more);
-  text("longer", copy.phrase.longer);
-  text("cap-gone", copy.phrase.capGone);
-  text("cap-gone-go", copy.phrase.capGoneControl);
-  text("write-down", copy.phrase.writeItDown);
-  text("write-nobody", copy.phrase.nobodyHasIt);
-  text("written", copy.phrase.written);
-  text("write-back", copy.phrase.showChoicesAgain);
-  // ⚠️ `confirm-hidden` IS GONE AND ITS PARAGRAPH MOVED TO `terms.retype` (D-110).
-  // This screen has one job, one field and one answer; three sentences of
-  // justification above the field is the shape the testers said to stop writing.
-  prose("confirm-ask", copy.phrase.confirm);
-  text("confirmed", copy.phrase.thisIsIt);
-  text("show-phrase", copy.phrase.showPhraseAgain);
-  text("back-setup", copy.phrase.showChoicesAgain);
-  $("retype").placeholder = copy.phrase.placeholder;
-  text("pasted-title", copy.phrase.pasted.title);
-  text("pasted-body", copy.phrase.pasted.body);
-  text("pasted-ok", copy.phrase.pasted.ok);
-
-  // Unlocking.
   text("enter-ask", copy.unlock.ask);
   text("unlock", copy.nav.open);
   text("back-gate", copy.nav.toStart);
@@ -6856,9 +7573,6 @@ function paintCopy() {
   // `aria-labelledby` pointing at its own heading, which turns it into a named
   // region — so `only()`'s focus move (D-186) finally announces WHICH screen has
   // arrived instead of landing on an unnamed container. One string, seen and heard.
-  text("setup-title", copy.phrase.chooseTitle);
-  text("write-title", copy.phrase.writeTitle);
-  text("confirm-title", copy.phrase.confirmTitle);
   text("enter-title", copy.unlock.title);
   // ⚠️ §7.5's shortcut, painted whether or not it is shown. `paintQuickEntry` decides
   // visibility from what is in the store; a label painted only when visible would be
@@ -6878,8 +7592,6 @@ function paintCopy() {
   text("delete", copy.nav.delete);
   text("lock-now", copy.lock.control);
   text("lock-note", copy.lock.controlNote);
-  text("change-pin", copy.pin.change);
-  text("pin-note", copy.pin.changeNote);
   // ⚠️ D-200's control is painted by `paintPinSetting` and NOT here, for the reason
   // written about §7.5's below: whether it may be shown at all depends on the session,
   // and a label painted here would be a second writer of the same element.
@@ -6894,6 +7606,9 @@ function paintCopy() {
   // repaint on a language change does not run `openHome`; a label painted where it is
   // shown would stay in the old language on exactly one of the two screens.
   text("cover-now", copy.pin.coverNow);
+  text("save-words", copy.keep.menu);
+  text("choose-pin", copy.pin.title);
+  paintListControls();
   text("end-here", copy.ending.control);
   text("end-clear", copy.ending.thoroughControl);
 
@@ -6917,7 +7632,6 @@ function paintCopy() {
   prose("ghost-server-meta", copy.server.metadata);
   prose("server-read", copy.server.cannotRead);
   text("server-gone", copy.server.whenItGoes);
-  text("server-list", copy.server.list);
   prose("server-meta", copy.server.metadata);
   text("dup-title", copy.ghost.duplicatedTitle);
 
@@ -6957,11 +7671,8 @@ void offerToAbandon();
 if (await ghostFlow.resumable({})) {
   await enterGhost();
 } else {
-  // §3, from the joiner's side. `showGate` is where the arrival is now said out
-  // loud AND where all three choices are re-labelled to be about the link this
-  // person is holding — until 2026-08-13 only the notice above them changed, and
-  // feedback 3 is that the third choice was invisible to somebody looking at it.
-  showGate();
+  // The chats of this browser, if it holds the KEY itself (§7.5.4), or the front page: with a link it is about the link (feedback 3).
+  await arrive();
 }
 
 // D-085: how long everything above this line took, on the device it took it on.

@@ -63,7 +63,7 @@
 
 import { MESSAGE_TTL_S } from "../storage/vault.js";
 import { QUARANTINE_DAYS } from "../flow/quarantine.js";
-import { CANDIDATES_PER_SET, MAX_CANDIDATE_SETS, PHRASE_WORDS, PHRASE_WORDS_LONG } from "../protocol/passphrase.js";
+import { PHRASE_WORDS } from "../protocol/passphrase.js";
 import { PAIRING_TTL_SECONDS } from "../protocol/pairing.js";
 import { CODE_CHARS } from "../protocol/code.js";
 import { EPOCH_SECONDS } from "../protocol/epoch.js";
@@ -198,6 +198,7 @@ export const product = {
   // D-203: the four paragraphs moved off the front page onto a page of their own, and
   // this is both that page's heading and the name of the link that leads to it.
   title: "How haamu works",
+  more: "Read more", // under it, to the long page with the questions (`/how`)
 
   /**
    * §7.8's landing page names itself in the browser tab, and that is a sentence a
@@ -277,14 +278,9 @@ export const product = {
     "haamu is a **secure messenger**. There are **no accounts, no user names and no passwords**. " +
       "It never asks for your phone number or your email address.",
 
-    `Instead you get **${PHRASE_WORDS} words** that are the secret [KEY](key) to your chats. ` +
-      "The KEY is your identity, and it never leaves this device. Write it down somewhere safe, " +
-      "because it is the only way back to your chats and contacts. We do not have it, and " +
-      "we cannot help you if you lose it.",
+    `haamu makes a secret [KEY](key) for you: **${PHRASE_WORDS} words**. Save it when haamu shows it to you, because it is the only way to bring your chats and contacts back if this browser loses them. We do not have it, and we cannot help you if you lose it.`,
 
-    "To start a new chat you send an [invite link](invite-link) that can be " +
-      `**opened only once**. Old chats are saved behind your KEY. The messages ` +
-      `auto-delete after ${span(MESSAGE_TTL_S)}.`,
+    `To start a new chat you send an [invite link](invite-link) that can be **opened only once**. Your chats stay in this browser, and your KEY brings them back on another device. The messages auto-delete after ${span(MESSAGE_TTL_S)}.`,
 
     "Once the chat has started, only you and your friend can read it. " +
       "The [server](server) **cannot read it**.",
@@ -311,6 +307,8 @@ export const start = {
   promise: `Only you and your friend can read the messages. The messages auto-delete after ${span(MESSAGE_TTL_S)}.`,
   // Written into `index.html` itself: nothing else can be shown where no script runs.
   noScript: "haamu needs JavaScript, and it is turned off in this browser.",
+  // §7.5.4: on this page and on the friend's, because pressing the big button is the choice this is about.
+  shared: "The chat stays in this browser. If other people use this device too, choose Ghost mode.",
 };
 
 /** The same page for somebody who opened an invite link or typed a code. */
@@ -323,19 +321,37 @@ export const invited = {
   ghost: "Join in Ghost mode",
 };
 
+/** The friend's page inside another app's own window, shown before the link is spent (`ui/inapp.js`). */
+export const inapp = {
+  title: "Open this link in your own browser",
+  what:
+    "This page is open inside another app, and your chat may not stay there. " +
+    "Copy the link, and open it in the browser you normally use.",
+  first: "Do this before you join: the link works only once.",
+  copy: "Copy the link",
+  here: "Join here anyway",
+};
+
 /**
- * §7.2's two intentions and §7.6's third, asked once somebody has said they want a chat.
+ * §7.5.4: a browser that holds the KEY itself. Hannu approved every sentence of it on 31.12.2026, EN and FI.
  *
- * ⚠️ BOTH CARDS SAY WHAT THEY COST, because this is where the choice is made. "usually"
- * is §7.6's measured word: a browser that reopens tabs can bring the chat back.
+ * ⚠️ `silent` stands for two of rule 5's four answers, a record that does not open and a store that says nothing. In both it is
+ * true that nothing has been deleted, and in neither may haamu begin again as if nobody had been here.
  */
-export const keep = {
-  title: "How do you want to keep this chat?",
-  key: "With a KEY",
-  keyWhat: `You write down ${PHRASE_WORDS} words. They bring your chats back on any device. Old messages do not come back.`,
-  tab: "In this tab only (Ghost mode)",
-  tabWhat: "Nothing to write down. If you close this tab, the chat is usually lost.",
-  have: "I already have a KEY",
+export const here = {
+  silent:
+    `${product.name} cannot open the chats in this browser right now. Nothing has been deleted. Close the other ` +
+    `${product.name} tabs and try again. If you have saved your ${PHRASE_WORDS} words, you can also open your chats with them.`,
+  again: "Try again",
+  mine: "Back to my chats",
+  noStore:
+    `This browser does not let ${product.name} save anything, so a chat cannot be kept here. ` +
+    `Use Ghost mode, or open ${product.name} in another browser.`,
+  otherKey: "Open with another KEY",
+  otherKeyNote: `The chats in this browser stay. They come back the next time you open ${product.name}.`,
+  server:
+    `Your list of chats is only in this browser. When you save your ${PHRASE_WORDS} words, the list goes to the server too, ` +
+    "encrypted under your KEY.",
 };
 
 /**
@@ -427,38 +443,8 @@ export const terms = {
       // will meet the word "key" in its cryptographic sense and wonder (D-109).
       "KEY in capitals always means these words of yours.",
 
-      "There is no account behind it, no email address, and no way to reset it. If it is lost, " +
-        "your chats cannot be opened by anybody, including us.",
-    ],
-  },
-
-  /**
-   * §7.4's retype, explained where it is challenged rather than beside the field.
-   *
-   * ⭐ THE ONLY THING THAT MAKES THIS STEP MEAN ANYTHING IS THE KEY NOT BEING ON THE
-   * SCREEN (D-084 — a first user found that defect from a button label). Both routes
-   * back to it clear the field, so a person who looks again types it again: the same
-   * test taken twice, not a different and easier one.
-   */
-  // ⭐⭐ ROUND 7, ITEM 4 — HANNU'S TEXT, AND IT IS SHORTER THAN MINE BY HALF. Three
-  // paragraphs of mechanism became two of plain reason. What his version does that mine
-  // did not: it says what is AT STAKE ("we cannot help you if you lose it") instead of
-  // what the step is EVIDENCE OF, and it tells the reader where to put the KEY. Mine
-  // explained the design to somebody who only wanted to know why they were being asked.
-  //
-  // ⚠️ One sentence of mine is gone on purpose and is flagged for him: *"The field
-  // clears when you do"*. It warned a person that going back to look empties what they
-  // had typed. Nothing else says so, so the emptied field is now a small surprise —
-  // his call whether that is worth a clause.
-  retype: {
-    label: "somewhere safe",
-    title: "Why type it again",
-    body: [
-      "Type the KEY again here, because we want to be sure you have written it down. We cannot " +
-        "help you if you lose it.",
-
-      "You can go back and look at it, and write it down or copy it to a safe place. A password " +
-        "manager is a good place for the KEY.",
+      "There is no account behind it, no email address, and no way to reset it. If you lose it, " +
+        "your chats open only in a browser that still has them, and we cannot bring them back.",
     ],
   },
 
@@ -706,166 +692,6 @@ export const server = {
     "this chat to any identity of yours.",
 };
 
-// ------------------------------------------------------------------ the phrase
-
-export const phrase = {
-  // ⚠️⚠️ `intro` WAS HERE AND IS GONE (round 5 item 1). It read *"Your conversations
-  // are locked with a passphrase of eight words. It is generated here, on this
-  // device, and it is the only way back to them"* — and it sat directly beneath
-  // `product.what`, whose second paragraph states the same three facts in the same
-  // order. The last thing a first-time reader met before choosing was the paragraph
-  // they had just finished, restated in shorter words.
-  //
-  // ➡️ **IT WAS NOT WRITTEN AS A DUPLICATE; IT BECAME ONE.** It predates
-  // `product.what`, which round 4 rewrote into the four opening paragraphs (D-083).
-  // **Adding a better explanation above an older one does not retire the older
-  // one**, and nothing in a build can notice that two strings say the same thing —
-  // only somebody reading the screen top to bottom for the first time can, which is
-  // exactly who was reading it.
-
-  // §7.4: "the product asks everyone to write the phrase down and keep it
-  // somewhere safe". Memorability is explicitly not a design goal (D-020) — 42%
-  // correct recall among testers who memorised, against 88% among those who wrote
-  // it down — and unlike a disk passphrase this secret has no redundant copy.
-  writeItDown: "Write it down and keep it somewhere safe. A password manager is ideal.",
-
-  // D-203. The front page used to say this before anybody chose; now it is said to the
-  // person holding the KEY, which is the one moment it can still be acted on.
-  nobodyHasIt: "We do not have your KEY, and we cannot help you if you lose it.",
-
-  /**
-   * D-187 — the three headings of §7.4's setup, which had none.
-   *
-   * ⚠️ THEY ARE THREE DIFFERENT SENTENCES BECAUSE THEY ARE THREE DIFFERENT SCREENS,
-   * and the confirm screen is the one that has to be distinguishable from the unlock
-   * screen by its heading alone: both ask for the eight words, and only one of them
-   * is asking because it does not yet believe you wrote them down.
-   * ⚠️ D-109: the word is KEY, in capitals, because it is §7.2's eight words.
-   */
-  chooseTitle: "Choose your KEY",
-  writeTitle: "Write down your KEY",
-  // ⭐ HANNU'S WORDING, 2026-09-01, and the reason is worth keeping: a heading that
-  // only names the screen leaves a person wondering why they are being asked twice.
-  // *"here"* is the word that answers it — the eight words went onto paper a moment
-  // ago, and this is the other place they now go. His note: *"as a regular user I
-  // would say this is more understandable and has more info and explains more."*
-  confirmTitle: "Type your KEY again here",
-
-  // ⭐ ROUND 7, ITEM 3 — Hannu's wording, plus three words I would like him to rule on.
-  // He asked for *"choose the one easiest for you"*; mine was "the one you can copy out
-  // most accurately", which is stilted. ⚠️ But "easiest for you" leaves the criterion
-  // open, and the one a person reaches for unprompted is easiest to REMEMBER — which is
-  // the measured failure this step exists to prevent (D-020: 42% recall among testers
-  // who memorised, 88% among those who wrote it down). "to write down" names the act
-  // the next screen tests, in his register rather than mine.
-  //
-  // ⭐ D-149 CUT THE FIRST HALF. *"Pick one. They are all equally good — "* was the
-  // reassurance that no candidate is weaker than another, and two readers found it
-  // obvious from the screen: six equal boxes, one instruction. ⚠️ It also made the
-  // sentence say the same verb twice, "pick" then "choose". What is left is the only
-  // part that carries a CRITERION, which is the part D-020 exists for.
-  choose: "Choose the one that is easiest for you to write down.",
-
-  use: "Use this one",
-  more: `Show ${CANDIDATES_PER_SET} more`,
-
-  // §7.4: the escape hatch from the cap is a STRONGER phrase, not a weaker one,
-  // and it is offered in the register §7.6 uses for Ghost mode — present it, do
-  // not explain it. No dialogue, no entropy explanation, no default change.
-  longer: "I want a longer KEY",
-
-  setsLeft: (left) =>
-    left > 0 ? `${left} more ${left === 1 ? "set" : "sets"} available` : "no more sets — pick one of these",
-
-  // The cap is arithmetic (§7.2's floor), and saying so plainly is better than a
-  // silent disabled button. It does not explain entropy.
-  //
-  // ⭐⭐ D-150 — HANNU'S SHORTENING FIXED A SECOND DEFECT HE WAS NOT AIMING AT. The
-  // sentence opened on `spell(MAX_CANDIDATE_SETS)`, so it reached the screen as
-  // *"ten sets of six is as many as this offers"* — a standalone sentence starting
-  // with a lowercase word. Moving the number out of first position closes it, and
-  // the numbers are still the constants. ➡️ Four more strings opened lowercase for the
-  // same reason; D-152 capitalised them the next day and D-153 turned their numbers into
-  // digits, so there is no lowercase word left at the front of any of them.
-  //
-  // ⚠️ "they are all good" REPLACES "they are not worse than the ones before them",
-  // and the two are the same claim — the second says it by denying its opposite,
-  // which is D-112's shape.
-  capReached:
-    `Pick one of these ${MAX_CANDIDATE_SETS} sets of ${CANDIDATES_PER_SET} — ` +
-    "they are all good.",
-
-  /**
-   * ⭐⭐⭐⭐ D-202 — `capReached` ASSUMES THE CANDIDATES ARE STILL ON THE SCREEN, AND
-   * AFTER A RELOAD THEY ARE NOT. It opens *"Pick one of these"* to somebody looking at
-   * an empty box, which is the one sentence that cannot be said there.
-   *
-   * ⚠️⚠️ THE ASYMMETRY IS FORCED AND IT IS WORTH KNOWING WHY. §7.4 requires the COUNT to
-   * survive a reload of the setup flow, or the cap is decorative — but the six candidates
-   * MUST NOT survive it, because persisting them would write a KEY to this disk in
-   * clear, which is the one thing §7.2 never does. So the count comes back and the
-   * choices cannot, and this is the state that leaves.
-   *
-   * ⭐ THE WAY OUT IS THE ONE HANNU FOUND BY HIMSELF IN OPERA: clear the origin. It is
-   * named here rather than left to be discovered, because the alternative is a person
-   * looking at a screen with nothing on it and no reason given.
-   */
-  capGone:
-    `This browser has offered all ${MAX_CANDIDATE_SETS} sets of ${CANDIDATES_PER_SET} ` +
-    "and cannot show them again.",
-
-  // ⚠️ §7.3.2 rule 4 AND §7.8 step 5: this button takes the whole origin, so it asks
-  // first, in `ending.thoroughConfirm`'s words — the same loss, said the same way. It
-  // is the ONLY control in the client that offers that clearing with no identity open,
-  // which is exactly the situation it exists for.
-  capGoneControl: `Delete everything ${product.name} has stored here and start again`,
-
-  /**
-   * ⚠️⚠️ THE RETYPE STEP IS NOW A SEPARATE SCREEN, AND THE REASON IS D-084 — A
-   * SECURITY DEFECT THE FIRST USER FOUND FROM A BUTTON LABEL.
-   *
-   * The phrase used to be rendered on the same panel as the field, directly above
-   * the sentence below. **While it is on screen the retype is evidence of
-   * nothing**: it can be read off a word at a time, or selected and copied, and
-   * `.phrase { user-select: all }` made selecting the whole thing one click. §7.4's
-   * entire purpose for this step is to establish that the phrase exists somewhere
-   * other than this tab, and the layout defeated the mechanism while every line of
-   * code implementing it was correct.
-   *
-   * ➡️ **A test of knowledge must not be conducted with the answer visible**, and
-   * nothing that reads source can see that it was — which is why this note is
-   * here, beside the sentence that was making the claim.
-   */
-  written: "I have written it down",
-
-  // ⭐ THE TESTER ROUND SHORTENED THIS TO ONE LINE (D-110). Hannu's own wording,
-  // with the paragraph that used to sit under it moved to `terms.retype` — this is
-  // a screen with one job and a field waiting for an answer, which is the last place
-  // a person wants three sentences of justification.
-  confirm: "Now type it back here, to make sure you have it [somewhere safe](retype).",
-
-  placeholder: "Type the KEY",
-
-  showPhraseAgain: "Show the KEY again",
-  showChoicesAgain: "Show the choices again",
-  thisIsIt: "This is my KEY",
-
-  wrong: "That is not the same KEY. Check what you wrote down and try again.",
-
-  // §7.4, and it must not scold: pasting is NOT a security risk and must not be
-  // presented as one. The dialogue asks the user to confirm something the software
-  // cannot check — that a copy exists outside this tab.
-  pasted: {
-    title: "You pasted the KEY.",
-    body:
-      "So please make very sure it is properly saved wherever you pasted it from. " +
-      "If you lose this KEY, nobody — not even us — can open your chats again.",
-    ok: "OK",
-  },
-
-  longPhraseNote: `${PHRASE_WORDS_LONG} words. The same in every other way.`,
-};
-
 // --------------------------------------------------- the gate, and getting about
 
 /**
@@ -891,7 +717,7 @@ export const nav = {
   // choice is made and not in a help page.
   //
   // ⚠️ D-203: `product.what` is a page of its own now, so the same fact is said again on
-  // the screen where the KEY is written down (`phrase.nobodyHasIt`).
+  // the screen where the KEY is written down (`keep.words.nobody`).
   //
   // ⭐ It was deleted because `product.what` carries it: *"We do not have it, and
   // we cannot help you if you lose it."* That is the same fact in the same place, in
@@ -1406,6 +1232,18 @@ export const roster = {
 
     server_state:
       "The server would not take this. Nothing was changed — try again in a moment.",
+
+    // §7.5.4: the list that only this browser has. ⚠️ Not "safe under your KEY", which is what `record_unreadable` may say.
+    list_unreadable:
+      `${product.name} cannot read your chat list. The list is only in this browser, because the ${PHRASE_WORDS} words have not ` +
+      `been saved. Close this page, open ${product.name} again, and try once more. If this happens again, the chats cannot be ` +
+      "brought back, and you can only delete them and start again.",
+    list_gone: "Your chats were deleted in another tab of this browser, so nothing was saved here.",
+    list_not_stored:
+      "This browser could not save the change, so nothing was changed. The device may be out of space. " +
+      "Free some space and try again.",
+    // The same event seen by a write (`storage/db.js`'s `Ended`).
+    identity_ended: "Your chats were deleted in another tab of this browser, so nothing was saved here.",
   },
 };
 
@@ -2075,6 +1913,24 @@ export const ending = {
     "Your browser has written traces to this device. This does not reach them — to remove them, " +
     "clear this site's data in your browser settings.",
 
+  /**
+   * §7.5.4 rule 18: the words are not saved, so this is a deletion for good and not an ending. ⚠️ It has its own control and
+   * its own question. `confirm` above says that the list comes back when the KEY is typed, which nobody could do here.
+   */
+  unsaved: {
+    control: "Delete my chats from this browser",
+    ask:
+      `This deletes all your chats for good. You have not saved your ${PHRASE_WORDS} words, so nothing can bring the chats back.`,
+    tell: `${product.name} tries once to tell your friends that you ended the chat. They keep their own copies.`,
+    // The thorough ending takes the whole browser, and one of its identities may be such a one.
+    other: `This browser also has chats whose ${PHRASE_WORDS} words have not been saved. They are deleted for good too.`,
+    // On the ending page.
+    done: `You had not saved your ${PHRASE_WORDS} words, so nothing can bring the chats back.`,
+    server:
+      "Your chats were deleted here. The server did not answer, so your encrypted chat list may still be there. " +
+      `You can empty it with your ${PHRASE_WORDS} words: press “Delete all my chats” on the front page.`,
+  },
+
   // §7.8: the phrase is what comes back, and the control says so because step 2
   // clears the device unlock state too.
   needsPhrase: `You will need your ${PHRASE_WORDS} words to open them again.`,
@@ -2329,6 +2185,11 @@ export const lock = {
  */
 export const pin = {
   title: "Choose a PIN",
+  // §7.5.4 rule 13: in a browser that holds the KEY the PIN is offered, once the words are saved. Approved 31.12.2026.
+  offer: "Do you want a PIN?",
+  without: "Without a PIN, anybody who uses this browser sees your chats.",
+  withOne: `With a PIN, ${product.name} covers the screen when you have been away. Your PIN shows your chats again.`,
+  forgot: `If you forget your PIN, your ${PHRASE_WORDS} words open your chats.`,
 
   // ⚠️ THE LEAD SAYS WHAT IT IS FOR BEFORE IT ASKS FOR ANYTHING. A field demanding a
   // second secret from somebody who came here to read a message is a wall; the same
@@ -2906,7 +2767,7 @@ export const ghost = {
   // choices on the gate still works, rather than to fail quietly on a dead link.
   noStore:
     "This browser will not let this page keep anything, even for one tab, so there is nowhere " +
-    "for the chat to live. Setting up a KEY works instead.",
+    "for the chat to live. Open haamu in another browser.",
 
   // §7.6 describes one root and one role. A second conversation would need a list
   // to hold it, and a list in `sessionStorage` is the roster machinery this mode
@@ -3550,6 +3411,11 @@ export const pairing = {
         "to the wrong person, cancel it. If you close this browser before your friend types it in, the " +
         "code still works for the rest of that time — next time you type your KEY you can carry on " +
         "with it, or cancel it then.",
+      /** §7.5.4: nobody types a KEY here, and nobody presses anything to go on. */
+      remembered:
+        `This code works for ${span(PAIRING_TTL_SECONDS)}. If you change your mind, or you read it out ` +
+        `to the wrong person, cancel it. You can close this browser. When you open ${product.name} here again, ` +
+        "it goes on with the code.",
       ghost:
         "Keep this tab open until your friend has typed the code in. In Ghost mode this tab is holding " +
         "your half of the pairing — close it and the code cannot be finished, and you will both need a new one.",
@@ -3574,6 +3440,11 @@ export const pairing = {
 
   cancel: "Cancel",
   cancelLink: "Cancel this link",
+
+  /** §3.4.1b rule 5: one at a time, so a second one is asked about before it ends the first. */
+  second:
+    "You have a chat that is still being set up. If you go on, it is cancelled, and its invite link " +
+    "stops working. Go on?",
 
   /**
    * §3.6.2's three answers. Only one of them is a stored state — "not yet" is the
@@ -3892,6 +3763,47 @@ export const pairing = {
  * they chose. **No sentence here may upgrade that into a cryptographic
  * conclusion.**
  */
+/**
+ * §7.5.4 rules 9 to 13: the person saves the words, and the list goes to the server. Hannu approved every sentence on 31.12.2026, EN and FI.
+ *
+ * ⚠️ WHAT IS SAID TO BE SAVED IS THE CHAT LIST, NEVER THAT THE WRITTEN KEY WAS CHECKED (rule 11): two words of eight miss one
+ * wrong word three times out of four.
+ */
+export const keep = {
+  title: "Keep this chat?",
+  what:
+    `Only this browser has it now. ${product.name} has made ${PHRASE_WORDS} secret words for you. Save them, and the chat comes back even if you lose this device.`,
+  show: `Show my ${PHRASE_WORDS} words`,
+  notNow: "Not now",
+  menu: `Save my ${PHRASE_WORDS} words`,
+  words: {
+    title: `These ${PHRASE_WORDS} words are your KEY`,
+    lead: "Write them down, or save them in a password manager. They bring your chats back on any device.",
+    once: `After you have saved them, ${product.name} does not show them again.`,
+    old: "Old messages do not come back, only your chats and contacts.",
+    nobody: "We do not have your KEY, and we cannot help you if you lose it.",
+    go: "I have saved my KEY",
+  },
+  two: {
+    title: "Type two of your words",
+    lead: "Look them up where you saved them.",
+    word: (n) => `Word ${n}`,
+    only: `${product.name} asks for only two. Check the other six yourself before you go on.`,
+    server: "Your chat list then goes to the server, encrypted. Only your KEY opens it.",
+    go: "Save my chat list",
+    back: "Show the words again",
+    wrong: (n) => `Word ${n} is not right. Check what you saved, and try again.`,
+  },
+  saving: "Saving your chat list…",
+  saved: `Your chat list is saved. Your ${PHRASE_WORDS} words open your chats on any device.`,
+  listTitle: `You have not saved your ${PHRASE_WORDS} words yet`,
+  listWhat: "Only this browser has your chats. If its data is cleared, they are gone for good.",
+  failTitle: "Your chat list is not saved yet",
+  failWhat:
+    `Your chats work here as before, and this browser still has your ${PHRASE_WORDS} words. ${product.name} tries again the next time you open it.`,
+  elsewhere: `Your chat list was saved in another tab. ${product.name} does not show the ${PHRASE_WORDS} words again.`,
+};
+
 export const verification = {
   /**
    * D-187. The heading names the ACTION rather than the thing, because this screen's
@@ -3900,7 +3812,9 @@ export const verification = {
    */
   title: "Compare the six digits",
 
-  unverified: "The [six digits](six-digits) have not been compared for this chat.",
+  // The line on top of a chat whose digits nobody has compared (§7.5.4 rule 20). Approved 27.12.2026.
+  ask: "Is this really your friend?",
+  unverified: "You have not compared the six digits yet.",
 
   /**
    * ⚠️⚠️ `unverifiedWhat` IS DELETED ON THE TESTER ROUND'S EXPLICIT INSTRUCTION, AND
@@ -3953,7 +3867,9 @@ export const verification = {
     "This notice stays until the chat is deleted. Comparing the digits does not remove " +
     "it: it tells you who is at the far end, not that nobody else ever held the invite link.",
 
-  check: "Compare the six digits",
+  check: "Compare",
+  // Beside the digits. ⚠️ Not in the chat: whoever opened the link instead of the friend would read them there and answer "the same".
+  how: "Compare them on the phone or face to face. Do not write them in this chat.",
 
   // §3.6.2: the SAS derives from the channel root, so it can be shown again at any
   // time — which is the whole reason "later" is a usable answer rather than a

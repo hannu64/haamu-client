@@ -37,32 +37,33 @@ export const how = {
     steps: {
       title: "Start a chat in 3 steps",
       list: [
-        `**Press “${start.go}”** and choose how you want to keep the chat: with a KEY, or in this tab only.`,
+        `**Press “${start.go}”.** haamu makes a link for you.`,
         "**Send the link to your friend** the way you normally talk to each other. The link works once, for " +
           `one person, and lasts ${linkDays} day.`,
         "**Go back to haamu.** The chat opens when your friend has opened the link and both of you have haamu " +
           "on the screen.",
       ],
       after:
-        "Both of you then see the same six digits. Ask your friend, on the phone or face to face, which six " +
-        "digits are on your friend's screen. If they are the same, the person in the chat is your friend.",
+        "The chat then asks: “Is this really your friend?” Press “Compare”, and both of you see the same six digits. Ask your friend, on the phone or face to face, which six digits are on your friend's screen. If they are the same, the person in the chat is your friend.",
     },
     keep: {
-      title: "Two ways to keep the chat",
+      title: "How your chat is kept",
+      browser: {
+        title: "In your browser",
+        body:
+          "The chat stays in the browser where you started it or joined it. When you open haamu there again, you see your chats. Anybody who uses the same browser sees them too. If the browser's data is cleared, or if you used a private window, the chats are gone. Only your KEY brings them back.",
+      },
       key: {
         title: "With a KEY",
         body:
-          `A KEY is ${PHRASE_WORDS} words that haamu picks for you. Write them down and keep them somewhere ` +
-          "safe: they open your chats again on any device. Old messages do not come back. We do not have " +
-          "your KEY, and we cannot help you if you lose it.",
+          `When you have both written something, haamu offers you a KEY: ${PHRASE_WORDS} words that it has made for you. Write them down and keep them somewhere safe: they open your chats again on any device. Old messages do not come back. We do not have your KEY, and we cannot help you if you lose it.`,
         example: "A KEY looks like this:",
         warn: "Do not show your KEY to anybody, and do not send it to anybody, not even to us.",
       },
       tab: {
         title: "In this tab only (Ghost mode)",
         body:
-          "There is nothing to write down. The chat stays in one browser tab. If you close the tab, the chat " +
-          "is usually lost. When you have finished, end the chat yourself: closing the tab does not erase it.",
+          "Choose Ghost mode on a device that is not yours. There is nothing to write down. The chat stays in one browser tab. If you close the tab, the chat is usually lost. When you have finished, end the chat yourself: closing the tab does not erase it.",
       },
     },
     messages: {
@@ -114,17 +115,14 @@ export const how = {
         {
           q: "Can I use haamu on my phone and on my computer?",
           a: [
-            "Yes, with the same KEY. Use one of them at a time, because each new message arrives on only one of " +
-              "them. On the new device, open the chat once: before that, new messages cannot arrive there. Old " +
-              "messages stay on the device where they arrived.",
+            "Yes, with the same KEY. Save your KEY on the first device, and press “Open with my KEY” on the other. Use one of them at a time, because each new message arrives on only one of them. On the new device, open the chat once: before that, new messages cannot arrive there. Old messages stay on the device where they arrived.",
           ],
         },
         {
           q: "What if somebody else picks up my phone?",
           a: [
-            `haamu covers the screen when it has been in the background for ${min(COVER_BLUR_MS)} minutes, or ` +
-              `without use for ${min(COVER_IDLE_MS)} minutes. Your PIN, or your device's own check, shows the ` +
-              `chats again. After ${BLUR_MS / 3600000} hours without use, haamu locks the chats behind your KEY.`,
+            `Without a PIN, anybody who can use your browser sees your chats. When you have saved your KEY, you can choose a PIN. haamu then covers the screen when it has been in the background for ${min(COVER_BLUR_MS)} minutes, or without use for ${min(COVER_IDLE_MS)} minutes, and every time it is opened. Your PIN shows the chats again. A PIN hides the screen, but somebody who knows the browser well can bypass it.`,
+            `If you opened your chats by typing your KEY, haamu asks for the KEY again after ${BLUR_MS / 3600000} hours without use.`,
             "The front page also has a button that deletes all your chats. With your KEY it works on any device. " +
               "Your friends keep their own copies.",
           ],
@@ -132,8 +130,7 @@ export const how = {
         {
           q: "I lost my KEY. Can you help?",
           a: [
-            "No. We do not have your KEY, so we cannot bring your chats back. Make a new KEY and send your friend " +
-              "a new link.",
+            "No. We do not have your KEY, and haamu shows it only until you have saved it. Your chats still open in the browser where you started them, but you cannot bring them to another device.",
           ],
         },
         { q: "What does haamu cost?", a: ["Nothing. Text messages will always be free. There are no ads and no trackers."] },
@@ -166,34 +163,33 @@ export const how = {
     steps: {
       title: "Aloita keskustelu 3 vaiheessa",
       list: [
-        `**Paina ”${FI["start.go"]}”** ja valitse, miten haluat säilyttää keskustelun: AVAIMELLA vai vain tässä ` +
-          "välilehdessä.",
+        `**Paina ”${FI["start.go"]}”.** haamu tekee sinulle linkin.`,
         "**Lähetä linkki ystävällesi** samaa tietä kuin tavallisestikin juttelette. Linkki toimii kerran, " +
           "yhdelle henkilölle, ja on voimassa 24 h.",
         "**Palaa haamuun.** Keskustelu avautuu, kun ystäväsi on avannut linkin ja haamu on näytöllä teillä " +
           "molemmilla.",
       ],
       after:
-        "Sen jälkeen näette molemmat samat kuusi numeroa. Kysy ystävältäsi puhelimessa tai kasvokkain, mitkä " +
-        "kuusi numeroa hänen näytöllään on. Jos ne ovat samat, keskustelun toisessa päässä on ystäväsi.",
+        "Keskustelussa kysytään silloin: ”Onko tämä varmasti ystäväsi?” Paina ”Vertaile”, niin näette molemmat samat kuusi numeroa. Kysy ystävältäsi puhelimessa tai kasvokkain, mitkä kuusi numeroa hänen näytöllään on. Jos ne ovat samat, keskustelun toisessa päässä on ystäväsi.",
     },
     keep: {
-      title: "Kaksi tapaa säilyttää keskustelu",
+      title: "Miten keskustelusi säilyy",
+      browser: {
+        title: "Selaimessasi",
+        body:
+          "Keskustelu säilyy siinä selaimessa, jossa aloitit sen tai liityit siihen. Kun avaat haamun siellä uudelleen, näet keskustelusi. Myös jokainen muu, joka käyttää samaa selainta, näkee ne. Jos selaimen tiedot tyhjennetään tai käytit yksityistä ikkunaa, keskustelut katoavat. Vain AVAIMESI tuo ne takaisin.",
+      },
       key: {
         title: "AVAIMELLA",
         body:
-          "AVAIN on 8 sanaa, jotka haamu arpoo sinulle. Kirjoita ne ylös ja säilytä ne turvallisessa paikassa: " +
-          "niillä keskustelusi avautuvat uudelleen millä tahansa laitteella. Vanhat viestit eivät palaa. " +
-          "Meillä ei ole AVAINTASI, emmekä voi auttaa sinua, jos hukkaat sen.",
+          "Kun olette molemmat kirjoittaneet jotain, haamu tarjoaa sinulle AVAIMEN: 8 sanaa, jotka se on tehnyt sinulle. Kirjoita ne ylös ja säilytä ne turvallisessa paikassa: niillä keskustelusi avautuvat uudelleen millä tahansa laitteella. Vanhat viestit eivät palaa. Meillä ei ole AVAINTASI, emmekä voi auttaa sinua, jos hukkaat sen.",
         example: "AVAIN näyttää tältä:",
         warn: "Älä näytä AVAINTASI kenellekään äläkä lähetä sitä kenellekään, älä edes meille.",
       },
       tab: {
         title: "Vain tässä välilehdessä (Haamu-tila)",
         body:
-          "Mitään ei tarvitse kirjoittaa ylös. Keskustelu pysyy yhdessä selaimen välilehdessä. Jos suljet " +
-          "välilehden, keskustelu yleensä menetetään. Kun olet valmis, lopeta keskustelu itse: välilehden " +
-          "sulkeminen ei pyyhi sitä pois.",
+          "Valitse Haamu-tila, jos laite ei ole sinun. Mitään ei tarvitse kirjoittaa ylös. Keskustelu pysyy yhdessä selaimen välilehdessä. Jos suljet välilehden, keskustelu yleensä menetetään. Kun olet valmis, lopeta keskustelu itse: välilehden sulkeminen ei pyyhi sitä pois.",
       },
     },
     messages: {
@@ -245,17 +241,14 @@ export const how = {
         {
           q: "Voinko käyttää haamua puhelimella ja tietokoneella?",
           a: [
-            "Kyllä, samalla AVAIMELLA. Käytä vain yhtä kerrallaan, koska jokainen uusi viesti saapuu vain toiseen " +
-              "niistä. Avaa keskustelu uudella laitteella kerran: sitä ennen uudet viestit eivät voi saapua " +
-              "sinne. Vanhat viestit jäävät sille laitteelle, jolle ne saapuivat.",
+            "Kyllä, samalla AVAIMELLA. Tallenna AVAIMESI ensimmäisellä laitteella ja paina toisella ”Avaa AVAIMELLANI”. Käytä vain yhtä kerrallaan, koska jokainen uusi viesti saapuu vain toiseen niistä. Avaa keskustelu uudella laitteella kerran: sitä ennen uudet viestit eivät voi saapua sinne. Vanhat viestit jäävät sille laitteelle, jolle ne saapuivat.",
           ],
         },
         {
           q: "Mitä jos joku muu ottaa puhelimeni käteensä?",
           a: [
-            "haamu peittää näytön, kun se on ollut taustalla 5 minuuttia tai käyttämättä 30 minuuttia. " +
-              "PIN-numerosi tai laitteesi oma varmistus näyttää keskustelut uudelleen. Kun haamu on ollut " +
-              "käyttämättä 24 tuntia, se lukitsee keskustelut AVAIMESI taakse.",
+            "Ilman PIN-numeroa jokainen, joka pääsee käyttämään selaintasi, näkee keskustelusi. Kun olet tallentanut AVAIMESI, voit valita PIN-numeron. Silloin haamu peittää näytön, kun se on ollut taustalla 5 minuuttia tai käyttämättä 30 minuuttia, ja aina kun se avataan. PIN-numerosi näyttää keskustelut uudelleen. PIN piilottaa näytön, mutta se, joka tuntee selaimen hyvin, pystyy ohittamaan sen.",
+            "Jos avasit keskustelusi kirjoittamalla AVAIMESI, haamu kysyy AVAINTA uudelleen 24 tunnin käyttämättömyyden jälkeen.",
             "Etusivulla on myös painike, joka poistaa kaikki keskustelusi. AVAIMELLASI se toimii millä tahansa " +
               "laitteella. Ystävilläsi säilyvät heidän omat kopionsa.",
           ],
@@ -263,8 +256,7 @@ export const how = {
         {
           q: "Hukkasin AVAIMENI. Voitteko auttaa?",
           a: [
-            "Emme. Meillä ei ole AVAINTASI, joten emme voi tuoda keskustelujasi takaisin. Ota käyttöön uusi AVAIN " +
-              "ja lähetä ystävällesi uusi linkki.",
+            "Emme. Meillä ei ole AVAINTASI, ja haamu näyttää sen vain siihen asti, kun olet tallentanut sen. Keskustelusi aukeavat yhä siinä selaimessa, jossa aloitit ne, mutta et voi tuoda niitä toiselle laitteelle.",
           ],
         },
         { q: "Mitä haamu maksaa?", a: ["Ei mitään. Tekstiviestit pysyvät aina ilmaisina. Mainoksia ja seurantaa ei ole."] },

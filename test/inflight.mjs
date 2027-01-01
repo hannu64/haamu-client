@@ -253,6 +253,44 @@ section("⛔⛔ D-167 — only the INITIATOR may send §3.4.1's abandonment `DEL
   check("⛔⛔ a failed join leaves no memo for `abandon` to send from", sent === false && deleted.length === 0);
 }
 
+section("§7.5.4 rule 19 — a browser that carries on by itself: the link is back, a code is not");
+
+{
+  // The record is written by the real `initiate`; `resume` gets as far as the first request and stops there.
+  const linksFrom = async ({ as, origin = "https://haamu.app", change = {} }) => {
+    const store = mapStore();
+    const made = [];
+    await flow.initiate({ api: deadApi, origin: "https://haamu.app", storage: store, as, onEvent: (e) => made.push(e) }).catch(() => {});
+    await store.set(flow.INFLIGHT_KEY, { ...(await store.get(flow.INFLIGHT_KEY)), ...change });
+    const secret = (await flow.loadInFlight(store)).linkSecret;
+    const events = [];
+    // The first request is stopped as Cancel stops it. A lost network would be tried again for a quarter of a minute.
+    const leave = new AbortController();
+    const stop = async () => { leave.abort(Object.assign(new Error("cancelled"), { reason: "cancelled" })); throw leave.signal.reason; };
+    await flow.resume({ api: { get: stop, put: stop, post: stop, del: stop, signed: stop, powChallenge: stop }, origin, storage: store, signal: leave.signal, onEvent: (e) => events.push(e) }).catch(() => {});
+    return { events: events.filter((e) => e.type === "link"), secret, store };
+  };
+  const same = (link, secret) => b64uEncode(pairing.parseLink(link)) === b64uEncode(secret);
+
+  const link = await linksFrom({ as: "link" });
+  check("⭐⭐ the same link is given back, once", link.events.length === 1 && same(link.events[0].link, link.secret), JSON.stringify(link.events.map((e) => Object.keys(e))));
+  check("and with the time it has left", link.events[0]?.expiresAt > Date.now());
+  equal("⛔ a code is not turned into a link that nobody was given", (await linksFrom({ as: "code" })).events.length, 0);
+  equal("⛔ nor is a link that the friend has opened already", (await linksFrom({ as: "link", change: { peer: b64uEncode(new Uint8Array(32).fill(9)) } })).events.length, 0);
+  equal("and a caller with no address to build it on gets none", (await linksFrom({ as: "link", origin: null })).events.length, 0);
+
+  // Rule 4: one pairing at a time, and the person is asked before one is taken away.
+  const other = pairing.buildLink("https://haamu.app", new Uint8Array(16).fill(3));
+  const mine = pairing.buildLink("https://haamu.app", link.secret);
+  const would = (o) => flow.wouldReplace(link.store, o);
+  equal("⭐⭐ a new one would replace it, and so would another link", `${await would({})} ${await would({ link: other })}`, "true true");
+  equal("⛔ the link that is in progress would not: it carries on", String(await would({ link: mine })), "false");
+  equal("text that is no link is refused later, and replaces nothing", String(await would({ link: "https://haamu.app/c#short" })), "false");
+  equal("where nothing is in progress, nothing is replaced", String(await flow.wouldReplace(mapStore(), {})), "false");
+  const answered = await linksFrom({ as: "link", change: { peer: b64uEncode(new Uint8Array(32).fill(9)) } });
+  equal("an answered one is finished, not replaced", String(await flow.wouldReplace(answered.store, {})), "false");
+}
+
 section("D-205 — a request that the caller stopped is not a lost network");
 
 {

@@ -20,8 +20,7 @@ const serverSees = {
     "The server sees that a mailbox with a generated number received an encrypted message of some size, " +
       "at some time. It does not see what you wrote, and it does not see a name, an email address or a " +
       "phone number.",
-    "If you have a KEY, the server also keeps your chat list, so that your other devices can find it. " +
-      "The list is encrypted, and only your KEY opens it.",
+    "If you have saved your KEY, the server also keeps your chat list, so that your other devices can find it. The list is encrypted, and only your KEY opens it.",
     "The server also sees the IP address of your device, as every website does. haamu does not write it " +
       "into its database or its logs.",
   ],
@@ -29,8 +28,7 @@ const serverSees = {
     "Palvelin näkee, että postilaatikko, jolla on luotu numero, sai jonkin kokoisen salatun viestin " +
       "jollain hetkellä. Se ei näe, mitä kirjoitit, eikä se näe nimeä, sähköpostiosoitetta tai " +
       "puhelinnumeroa.",
-    "Jos sinulla on AVAIN, palvelin säilyttää myös keskustelulistasi, jotta muut laitteesi löytävät sen. " +
-      "Lista on salattu, ja vain AVAIMESI avaa sen.",
+    "Jos olet tallentanut AVAIMESI, palvelin säilyttää myös keskustelulistasi, jotta muut laitteesi löytävät sen. Lista on salattu, ja vain AVAIMESI avaa sen.",
     "Palvelin näkee myös laitteesi IP-osoitteen, kuten jokainen verkkosivusto. haamu ei kirjoita sitä " +
       "tietokantaansa eikä lokeihinsa.",
   ],
@@ -87,7 +85,7 @@ export const topics = [
           `**From your friend's device:** ${hours} hours after it arrived there, the next time haamu is opened.`,
           `**From your device:** ${hours} hours after you sent it, the next time haamu is opened.`,
         ] },
-        { h: "What disappears and what stays", p: ["The messages disappear, but the chat stays: the two of you can go on writing. If you have a KEY, your chat list stays too.", "If you want the chat to go as well, delete it. haamu then tries once to tell your friend that you ended the chat."] },
+        { h: "What disappears and what stays", p: ["The messages disappear, but the chat stays in your browser: the two of you can go on writing. If you have saved your KEY, it brings your chats back on another device too.", "If you want the chat to go as well, delete it. haamu then tries once to tell your friend that you ended the chat."] },
         { h: "A chat in one tab (Ghost mode)", p: [how.en.keep.tab.body] },
         { h: "What disappearing messages cannot do", p: ["Your friend can copy a message, or take a picture of the screen, before the message disappears. Write only to somebody you trust.", "A browser can leave traces of a deleted message on the device. We cannot see or remove such traces."] },
         { h: "Delete everything at once", p: [how.en.questions.list[4].a[1]] },
@@ -103,7 +101,7 @@ export const topics = [
           "**Ystäväsi laitteelta:** 24 tuntia sen jälkeen, kun se saapui sinne, seuraavan kerran kun haamu avataan.",
           "**Sinun laitteeltasi:** 24 tuntia sen jälkeen, kun lähetit sen, seuraavan kerran kun haamu avataan.",
         ] },
-        { h: "Mikä katoaa ja mikä jää", p: ["Viestit katoavat, mutta keskustelu jää: voitte jatkaa kirjoittamista toisillenne. Jos sinulla on AVAIN, myös keskustelulistasi säilyy.", "Jos haluat pois myös keskustelun, poista se. haamu yrittää silloin kerran kertoa ystävällesi, että lopetit keskustelun."] },
+        { h: "Mikä katoaa ja mikä jää", p: ["Viestit katoavat, mutta keskustelu jää selaimeesi: voitte jatkaa kirjoittamista toisillenne. Jos olet tallentanut AVAIMESI, se tuo keskustelusi takaisin myös toisella laitteella.", "Jos haluat pois myös keskustelun, poista se. haamu yrittää silloin kerran kertoa ystävällesi, että lopetit keskustelun."] },
         { h: "Keskustelu yhdessä välilehdessä (Haamu-tila)", p: [how.fi.keep.tab.body] },
         { h: "Mihin katoavat viestit eivät pysty", p: ["Ystäväsi voi kopioida viestin tai ottaa kuvan näytöstä ennen kuin viesti katoaa. Kirjoita vain sellaiselle, johon luotat.", "Selain voi jättää laitteelle jälkiä poistetusta viestistä. Me emme näe sellaisia jälkiä emmekä voi poistaa niitä."] },
         { h: "Poista kaikki kerralla", p: [how.fi.questions.list[4].a[1]] },

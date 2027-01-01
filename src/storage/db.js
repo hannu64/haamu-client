@@ -80,6 +80,8 @@ export const DURABLE = "durable";
  * identity's row **by name** — which it can, because the key IS the identity digest.
  * It is absent from `ENDING_CLEARS` because that list means "walk it and open every
  * row", which is the one thing nothing can do here.
+ *
+ * §7.5.4's remembered record and its "ended" marks live here too, under names of their own (`storage/vault.js`).
  */
 export const UNLOCK = "unlock";
 
@@ -156,6 +158,18 @@ export class WriteConflict extends Error {
     super(message);
     this.name = "WriteConflict";
     this.reason = "record_conflict";
+  }
+}
+
+/**
+ * The write was refused because this identity was ended in this browser meanwhile (PROTOCOL.md §7.5.4 rule 17): a tab
+ * that wakes up after the ending may not put anything back. Not a conflict: reading again and retrying cannot help.
+ */
+export class Ended extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "Ended";
+    this.reason = "identity_ended";
   }
 }
 
@@ -286,6 +300,31 @@ function handle(db, name, guard = (work) => work) {
   const readwrite = (store) => db.transaction(store, "readwrite").objectStore(store);
   const readonly = (store) => db.transaction(store, "readonly").objectStore(store);
 
+  /**
+   * A transaction for a write that must not happen once `unless` is there: `{ store, key }` names the mark an ending
+   * leaves (PROTOCOL.md §7.5.4 rule 17). It is read in the write's own transaction, so the ending cannot come between.
+   *
+   * ⚠️ `done` IS TIMED FROM THE START AND NOT FROM THE WRITE. A store that does not answer does not answer the first read either, and a clock
+   * that started after that read never started: the person saw nothing at all (01.01.2027).
+   */
+  async function writing(stores, unless) {
+    const tx = db.transaction([...new Set(unless ? [...stores, unless.store] : stores)], "readwrite");
+    const done = guard(finished(tx));
+    done.catch(() => {}); // whoever waits for it hears of a failure; an abort of our own has its own error
+    if (!unless) return { tx, done };
+    if ((await promise(tx.objectStore(unless.store).get(unless.key))) === undefined) return { tx, done };
+    tx.abort();
+    throw new Ended(`indexeddb: ${unless.key} stands`);
+  }
+
+  /** `value: null` means delete, here and in every list of writes below. */
+  const apply = (tx, { store, key, value }) =>
+    value === null ? tx.objectStore(store).delete(key) : tx.objectStore(store).put(value, key);
+
+  /** Whether a write's own condition holds: `only(what is there, or null)`. No condition always holds. */
+  const holds = async (tx, { store, key, only }) =>
+    !only || only((await promise(tx.objectStore(store).get(key))) ?? null);
+
   return {
     name,
 
@@ -294,10 +333,10 @@ function handle(db, name, guard = (work) => work) {
       return value === undefined ? null : value;
     },
 
-    async put(store, key, value) {
-      const os = readwrite(store);
-      os.put(value, key);
-      await guard(finished(os.transaction));
+    async put(store, key, value, { unless = null } = {}) {
+      const { tx, done } = await writing([store], unless);
+      tx.objectStore(store).put(value, key);
+      await done;
     },
 
     /**
@@ -309,16 +348,16 @@ function handle(db, name, guard = (work) => work) {
      * received message is gone with nothing to notice it; `add` turns that into a
      * refusal the caller can answer by picking again.
      */
-    async add(store, key, value) {
-      const os = readwrite(store);
-      const req = os.add(value, key);
+    async add(store, key, value, { unless = null } = {}) {
+      const { tx, done } = await writing([store], unless);
+      const req = tx.objectStore(store).add(value, key);
       const taken = () => req.error?.name === "ConstraintError";
       // ⚠️ A ConstraintError aborts the transaction unless it is claimed here, and
       // an unclaimed abort arrives as the generic transaction failure — which the
       // caller cannot tell apart from a disk error, and would answer differently.
       req.onerror = (event) => taken() && event.preventDefault();
       try {
-        await guard(finished(os.transaction));
+        await done;
       } catch (err) {
         if (!taken()) throw err;
       }
@@ -340,24 +379,42 @@ function handle(db, name, guard = (work) => work) {
      * changes on every write (§0.2's IV is fresh each time), it needs no extra
      * field on disk, and it cannot go backwards the way a counter can. Pass `null`
      * to mean "there must be nothing here".
+     *
+     * `also` is a list of `{ store, key, value }` that is written in the same transaction and only
+     * if the compare holds: all of it or nothing, across stores (PROTOCOL.md §7.5.4 rule 9, where a list changes
+     * hands and may not be in two places or in none). ONE compare is enough where whoever changes any of these
+     * records has to change the compared one with it. A record that somebody else can write brings its own condition,
+     * `only(what is there, or null)`: where that is false, nothing at all is written, as with the compare.
      */
-    async swap(store, key, { expect, value }) {
-      const os = readwrite(store);
+    async swap(store, key, { expect, value, also = [], unless = null }) {
+      const { tx, done } = await writing([store, ...also.map((w) => w.store)], unless);
+      const os = tx.objectStore(store);
       // ⚠️⚠️ THE READ IS **NOT** GUARDED AND THAT IS THE HEADER'S RULE, NOT AN OVERSIGHT.
       // A transaction stays active across microtasks queued from a request's success
       // handler and no further, so the `put` below has to be issued out of THIS promise's
       // resolution — and every wrapper between them is another hop to be sure of. The
-      // completion below is guarded instead, which loses nothing: a store that cannot
-      // start this transaction cannot finish it either, so the wait is timed either way.
+      // completion is guarded instead, from the moment the transaction exists (see `writing`): a
+      // store that cannot start this transaction cannot finish it either, so the wait is timed either way.
       const current = await promise(os.get(key));
       const held = current === undefined ? null : current;
       if (!sameBytes(held, expect)) {
-        os.transaction.abort();
+        tx.abort();
         throw new WriteConflict(`indexeddb: ${store} record changed under this write`);
       }
-      if (value === null) os.delete(key);
-      else os.put(value, key);
-      await guard(finished(os.transaction));
+      for (const w of also) {
+        if (await holds(tx, w)) continue;
+        tx.abort();
+        throw new WriteConflict(`indexeddb: ${w.store} holds something else`);
+      }
+      try {
+        for (const w of [{ store, key, value }, ...also]) apply(tx, w);
+      } catch (err) {
+        // ⚠️ A `put` can refuse on the spot (a value that cannot be cloned), and the ones before it would
+        // then be committed without it.
+        tx.abort();
+        throw err;
+      }
+      await done;
     },
 
     async delete(store, key) {
@@ -392,9 +449,10 @@ function handle(db, name, guard = (work) => work) {
      * long as every request is issued synchronously inside one transaction, which is
      * what the loop below does. Found by the 2026-08-24 outside review.
      */
-    async clear(stores) {
-      const tx = db.transaction(stores, "readwrite");
+    async clear(stores, also = []) {
+      const tx = db.transaction([...new Set([...stores, ...also.map((w) => w.store)])], "readwrite");
       for (const store of stores) tx.objectStore(store).clear();
+      for (const w of also) apply(tx, w);
       await guard(finished(tx));
     },
 
@@ -416,17 +474,18 @@ function handle(db, name, guard = (work) => work) {
      * are one method: the caller decides WHICH keys outside the transaction, where
      * it may decrypt; this issues every delete inside one, where it may not.
      *
-     * `plan` is `[[store, keys], …]`. Every request is issued synchronously — see
-     * the file header.
+     * `plan` is `[[store, keys], …]`. `also` is more writes for the same transaction, as in `swap`; one whose `only`
+     * does not hold is left out and the rest goes on, because an ending may not stop at a record that is not its own.
      */
-    async deleteAll(plan) {
-      const stores = plan.map(([store]) => store);
+    async deleteAll(plan, also = []) {
+      const stores = [...new Set([...plan.map(([store]) => store), ...also.map((w) => w.store)])];
       if (stores.length === 0) return;
       const tx = db.transaction(stores, "readwrite");
       for (const [store, keys] of plan) {
         const os = tx.objectStore(store);
         for (const key of keys) os.delete(key);
       }
+      for (const w of also) if (await holds(tx, w)) apply(tx, w);
       await guard(finished(tx));
     },
 
@@ -459,6 +518,12 @@ export function memoryDatabase({ name = DB_NAME } = {}) {
     if (!m) throw new RangeError(`memoryDatabase: no store ${store}`);
     return m;
   };
+  const refuseEnded = (unless) => {
+    if (unless && of(unless.store).has(enc(unless.key))) throw new Ended(`memory: ${unless.key} stands`);
+  };
+  const holds = ({ store, key, only }) => !only || only(of(store).get(enc(key)) ?? null);
+  const apply = ({ store, key, value }) =>
+    value === null ? of(store).delete(enc(key)) : of(store).set(enc(key), value);
 
   return {
     name,
@@ -466,7 +531,8 @@ export function memoryDatabase({ name = DB_NAME } = {}) {
       const v = of(store).get(enc(key));
       return v === undefined ? null : v;
     },
-    async put(store, key, value) {
+    async put(store, key, value, { unless = null } = {}) {
+      refuseEnded(unless);
       of(store).set(enc(key), value);
     },
     /**
@@ -478,17 +544,20 @@ export function memoryDatabase({ name = DB_NAME } = {}) {
      * suites check — the isolation guarantee itself only the browser can be asked
      * for, which is `test/browser-*.mjs`'s job.
      */
-    async add(store, key, value) {
+    async add(store, key, value, { unless = null } = {}) {
+      refuseEnded(unless);
       const m = of(store);
       if (m.has(enc(key))) throw new WriteConflict(`memory: ${store} key already exists`);
       m.set(enc(key), value);
     },
-    async swap(store, key, { expect, value }) {
+    async swap(store, key, { expect, value, also = [], unless = null }) {
+      refuseEnded(unless);
       const m = of(store);
       const held = m.has(enc(key)) ? m.get(enc(key)) : null;
       if (!sameBytes(held, expect)) throw new WriteConflict(`memory: ${store} record changed under this write`);
-      if (value === null) m.delete(enc(key));
-      else m.set(enc(key), value);
+      for (const w of also) of(w.store); // a store that does not exist stops the whole write, as a real transaction would
+      if (!also.every(holds)) throw new WriteConflict(`memory: ${also.map((w) => w.store)} holds something else`);
+      for (const w of [{ store, key, value }, ...also]) apply(w);
     },
     async delete(store, key) {
       of(store).delete(enc(key));
@@ -502,11 +571,13 @@ export function memoryDatabase({ name = DB_NAME } = {}) {
     async deleteRange(store, range) {
       for (const [k] of await this.list(store, range)) of(store).delete(enc(k));
     },
-    async clear(list) {
+    async clear(list, also = []) {
       for (const store of list) of(store).clear();
+      for (const w of also) apply(w);
     },
-    async deleteAll(plan) {
+    async deleteAll(plan, also = []) {
       for (const [store, keys] of plan) for (const key of keys) of(store).delete(enc(key));
+      for (const w of also) if (holds(w)) apply(w);
     },
     close() {},
   };

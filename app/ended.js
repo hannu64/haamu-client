@@ -62,11 +62,20 @@ document.title = copy.product.endedTitle;
 // a page a Ghost session also lands on. There are no words there and nothing to
 // reopen, so that sentence was the product's reassurance printed for the one
 // ending it cannot be true of.
-const [state, mode] = location.hash.slice(1).split("-");
+// The mode is kept with this page for a reload, which used to promise a KEY to somebody who has none. The census is not: a page that is loaded again
+// has no way to know it, and says so.
+const [state, mode = history.state?.mode] = location.hash.slice(1).split("-");
 document.getElementById("what").textContent =
   state === "confirmed" ? copy.tabs.endConfirmed : copy.tabs.endUnconfirmed;
+//
+// §7.5.4 rule 18 gave it two more: `unsaved`, a deletion for good, where the same reassurance is false for the same reason, and
+// `server`, the same deletion where the server did not answer.
 document.getElementById("more").textContent =
-  mode === "ghost" ? copy.ghost.endedNothingToReopen : copy.ending.needsPhrase;
+  {
+    ghost: copy.ghost.endedNothingToReopen,
+    unsaved: copy.ending.unsaved.done,
+    server: copy.ending.unsaved.server,
+  }[mode] ?? copy.ending.needsPhrase;
 
 // D-083: the link said "Open lpm again", which is the protocol token used as the
 // product's name — the one thing D-001 forbids, on the page a person reads last.
@@ -75,4 +84,4 @@ document.getElementById("again").textContent = copy.ending.openAgain;
 // §2.1's habit, applied here too: nothing is gained by leaving it in the
 // address bar, and a reload should not re-assert a claim this page no longer
 // has any way to check.
-history.replaceState(null, "", location.pathname);
+history.replaceState({ mode }, "", location.pathname);

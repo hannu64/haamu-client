@@ -122,6 +122,10 @@ function howPage(lang) {
 
       <h2>${esc(t.keep.title)}</h2>
       <section class="card">
+        <h3>${esc(t.keep.browser.title)}</h3>
+        ${p(t.keep.browser.body)}
+      </section>
+      <section class="card">
         <h3>${esc(t.keep.key.title)}</h3>
         ${p(t.keep.key.body)}
         ${p(t.keep.key.example)}

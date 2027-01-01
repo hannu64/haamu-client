@@ -42,6 +42,19 @@ function contains(haystack, needle) {
 
 // ============================================================ the record layer
 
+section("§7.5.4 rule 9.5 — one compare, several writes, all or nothing");
+
+{
+  const v = open();
+  const token = await v.conversation.write("a", { n: 1 }, null);
+  await v.durable.set("mark", 1);
+  const also = [await v.durable.sealed("mark", 2), await v.conversation.sealed("b", { n: 9 }), { store: db.UNLOCK, key: "u", value: { plain: true } }];
+  await rejects("a compare that fails", () => v.conversation.write("a", null, randomBytes(8), also), /changed under/);
+  equal("⛔ writes none of the others", JSON.stringify([await v.durable.get("mark"), await v.conversation.get("b"), await v.db.get(db.UNLOCK, "u")]), "[1,null,null]");
+  await v.conversation.write("a", null, token, also);
+  equal("and one that holds writes all of them, each under its own key", JSON.stringify([await v.conversation.get("a"), await v.durable.get("mark"), await v.conversation.get("b"), await v.db.get(db.UNLOCK, "u")]), '[null,2,{"n":9},{"plain":true}]');
+}
+
 section("§7.2 — local_key, and what a record looks like on disk");
 
 {

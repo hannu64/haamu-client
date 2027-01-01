@@ -420,7 +420,6 @@ check("every word comes from the list", phrase.split(" ").every((w) => WORDLIST.
 check("the phrase is already canonical (§7.2)", passphrase.canonicalText(phrase) === phrase);
 equal("the long form is 10 words", String(passphrase.generatePhrase(10).split(" ").length), "10");
 await rejects("§7.4 offers two lengths and no others", () => passphrase.generatePhrase(12), /8 or 10 words/);
-equal("a candidate set is six phrases", String(passphrase.generateCandidates().length), "6");
 
 check(
   "a phrase typed with odd spacing and case still matches",

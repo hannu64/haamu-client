@@ -120,6 +120,16 @@ export async function anotherClientIsLive(scope, { locks = globalThis.navigator?
 }
 
 /**
+ * Is any tab of this identity open, delivering or not? ⚠️ `true` where the browser cannot say: what asks this wants to
+ * take something away that an open tab still needs (§7.5.4 rule 17's mark).
+ */
+export async function anyClientIsOpen(scope, { locks = globalThis.navigator?.locks ?? null } = {}) {
+  if (!locks?.query) return true;
+  const state = await locks.query();
+  return [...(state.held ?? []), ...(state.pending ?? [])].some((l) => l.name === censusName(scope));
+}
+
+/**
  * Join the other tabs.
  *
  * `locks` and `broadcast` are injected so the suite can drive them; in the product
@@ -361,9 +371,11 @@ export function openTabs({
     for (;;) {
       const live = await census();
       if (live === null) return { confirmed: false, remaining: null, reason: NO_CENSUS };
-      // One holder left is this client's own. Nobody else is running.
-      if (live <= 1) return { confirmed: true, remaining: 0, reason: null };
-      if (now() - start >= deadlineMs) return { confirmed: false, remaining: live - 1, reason: TIMED_OUT };
+      // ⚠️ THIS CLIENT'S OWN HOLD COUNTS ONLY WHILE IT HAS ONE. The ending closes this client before it asks, so the one holder that was left was
+      // another tab, and the last page said that every tab was finished (01.01.2027).
+      const others = closed ? live : live - 1;
+      if (others <= 0) return { confirmed: true, remaining: 0, reason: null };
+      if (now() - start >= deadlineMs) return { confirmed: false, remaining: others, reason: TIMED_OUT };
       await sleep(END_POLL_MS);
     }
   }

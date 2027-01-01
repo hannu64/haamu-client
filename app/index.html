@@ -221,6 +221,12 @@
           <div id="menu-cover" class="menu-group hidden">
             <button id="cover-now" class="secondary edged"></button>
           </div>
+          <div id="menu-keep" class="menu-group hidden">
+            <button id="save-words" class="secondary edged"></button>
+          </div>
+          <div id="menu-pin" class="menu-group hidden">
+            <button id="choose-pin" class="secondary edged"></button>
+          </div>
           <div id="menu-home" class="menu-group hidden">
             <button id="menu-create" class="secondary edged"></button>
           </div>
@@ -231,6 +237,10 @@
             <!-- Ghost mode has no list to delete from, so deleting this conversation
                  and ending the session are one act and there is one button. -->
             <button id="ghost-end" class="danger hidden"></button>
+          </div>
+          <!-- Hannu, 01.01.2027: somebody who is in a chat could read the instructions only by leaving haamu. -->
+          <div id="menu-help" class="menu-group hidden">
+            <button id="menu-how" class="secondary edged"></button>
           </div>
           <p class="menu-label" id="menu-theme-label"></p>
           <button id="theme-system" role="menuitemradio" aria-checked="false"></button>
@@ -318,6 +328,10 @@
         <div class="choices hidden" id="gate-quick-row">
           <button id="gate-quick-go" class="choice"></button>
         </div>
+        <!-- §7.5.4: this browser holds the KEY, and the person came to this page from their own list. -->
+        <div class="bigrow hidden" id="gate-mine-row">
+          <button id="gate-mine" class="secondary edged"></button>
+        </div>
         <svg class="ghostart" viewBox="0 0 132 96" aria-hidden="true" focusable="false">
           <path class="sheet" d="M6 90V42a30 30 0 0 1 60 0v48l-10-8-10 8-10-8-10 8-10-8z" />
           <ellipse class="ink" cx="28" cy="42" rx="3.6" ry="5" />
@@ -330,44 +344,38 @@
         </svg>
         <h2 id="gate-title"></h2>
         <p id="gate-lead" class="lead"></p>
+        <!-- Why "Start" did not start: this browser saves nothing. -->
+        <p id="gate-note" class="note"></p>
         <div class="bigrow">
+          <!-- §7.5.4 rule 5: instead of Start and Join, where the chats of this browser do not open. -->
+          <button id="gate-again" class="hidden"></button>
           <button id="go-start"></button>
           <button id="go-paste" class="secondary"></button>
           <button id="go-enter" class="secondary"></button>
         </div>
         <p class="note" id="gate-promise"></p>
+        <p class="note" id="gate-shared"></p>
         <div class="footlinks">
           <a id="go-how" class="linkish" href="/how"></a>
           <button id="go-ghost" class="linkish"></button>
           <button id="go-panic" class="linkish quiet"></button>
+          <button id="gate-delete" class="linkish quiet hidden"></button>
         </div>
       </section>
 
       <!--
-        D-203. ⚠️ §7.2 REQUIRES "SET UP" AND "TYPE THE ONE I HAVE" TO BE TWO DIFFERENT
-        INTENTIONS. A mistyped KEY yields a different `K_master`, a different roster and a
-        404, the SAME response as genuine first use; a client that resolved that by creating
-        would leave the person with an empty app and no way to tell which happened.
-
-        ⚠️ GHOST MODE IS A CARD HERE AND D-016b HAD IT AS A PLAIN LINK. What D-016b guards
-        against is a beginner losing everything without having been told, so the card says
-        the loss itself, and the KEY stands first.
+        The friend's page inside another app's window (`src/ui/inapp.js`). ⚠️ Before the link is spent: such a window has a
+        storage of its own that the app may empty, and the link works once.
       -->
-      <section id="keep" aria-labelledby="keep-title" class="panel tall hidden">
-        <h2 id="keep-title"></h2>
-        <div class="choices">
-          <button id="go-setup" class="choice card">
-            <span class="cardhead" id="keep-key"></span>
-            <span id="keep-key-what"></span>
-          </button>
-          <button id="keep-tab-go" class="choice other card">
-            <span class="cardhead" id="keep-tab"></span>
-            <span id="keep-tab-what"></span>
-          </button>
-        </div>
-        <p class="m0"><button id="keep-have" class="linkish"></button></p>
-        <div class="footrow">
-          <button id="keep-back" class="secondary"></button>
+      <section id="inapp" aria-labelledby="inapp-title" class="panel hidden">
+        <h2 id="inapp-title"></h2>
+        <p id="inapp-what" class="lead"></p>
+        <p id="inapp-first"></p>
+        <!-- Only where the copying fails: then the person has to be able to select it. -->
+        <div class="link hidden" id="inapp-link"></div>
+        <div class="row mt">
+          <button id="inapp-copy"></button>
+          <button id="inapp-here" class="secondary"></button>
         </div>
       </section>
 
@@ -384,92 +392,11 @@
         <div class="note" id="how-server-meta"></div>
         <p class="note sep"><strong id="how-ghost-title"></strong></p>
         <p class="note" id="how-ghost"></p>
+        <!-- A tab of its own: leaving this page would lose an invite link, or a chat that was opened with a typed KEY. -->
+        <p><a id="how-more" class="linkish" target="_blank" rel="noopener"></a></p>
         <div class="row mt">
           <button id="how-back" class="secondary"></button>
         </div>
-      </section>
-
-      <section id="setup" aria-labelledby="setup-title" class="panel hidden">
-        <h2 id="setup-title"></h2>
-        <p id="setup-choose" class="lead"></p>
-        <div class="candidates" id="candidates"></div>
-        <!--
-          ⭐⭐⭐⭐ D-202 — THE STATE THIS BLOCK EXISTS FOR IS A SCREEN WITH NOTHING ON IT.
-          §7.4 requires the regeneration count to survive a reload of the setup flow;
-          the six candidates must NOT survive it, because storing them would write a
-          KEY to this disk in clear. So a reload after the tenth set comes back to a
-          cap with nothing under it, and until 2026-09-15 that screen offered three
-          controls that all did nothing and said nothing at all about why.
-
-          ⚠️ IT REPLACES THE OTHER TWO ROWS RATHER THAN JOINING THEM. A person here has
-          no choice to make and no set to ask for, and four dead controls beside one
-          live one is a worse screen than one live one.
-        -->
-        <div class="hidden" id="cap-gone-row">
-          <p id="cap-gone" class="lead"></p>
-          <div class="choices">
-            <button id="cap-gone-go" class="secondary"></button>
-          </div>
-        </div>
-        <div class="row" id="setup-actions">
-          <button id="chosen"></button>
-          <button id="regen" class="secondary"></button>
-        </div>
-        <p class="note mt" id="setup-foot">
-          <button id="longer" class="linkish"></button>
-          <span id="sets"></span>
-        </p>
-      </section>
-
-      <!--
-        ⚠️⚠️ THIS PANEL IS NEW AND IT IS D-084 — A SECURITY DEFECT THE FIRST USER
-        FOUND FROM A BUTTON LABEL. Until 2026-08-13 the chosen phrase was rendered
-        on the SAME panel as the retype field, immediately above the sentence
-        "typing it back is the only evidence that a copy of it exists outside this
-        browser tab." It is not: it could be read off the screen a word at a time,
-        or selected and copied in one click, because `.phrase` sets
-        `user-select: all`. §7.4's whole purpose for the step was defeated by the
-        layout while every line of code implementing it was correct.
-
-        ➡️ **A test of knowledge must not be conducted with the answer visible.**
-        Writing it down is one screen; typing it back is another; and both routes
-        back here clear the field, so looking again costs the test again.
-      -->
-      <section id="write" aria-labelledby="write-title" class="panel hidden">
-        <h2 id="write-title"></h2>
-        <p id="write-down" class="lead"></p>
-        <div class="phrase" id="chosen-phrase"></div>
-        <p class="note mt" id="write-nobody"></p>
-        <div class="row mt-s">
-          <button id="written"></button>
-          <button id="write-back" class="secondary"></button>
-        </div>
-      </section>
-
-      <section id="confirm" aria-labelledby="confirm-title" class="panel hidden">
-        <h2 id="confirm-title"></h2>
-        <!--
-          Round 6 (D-110). `<p class="note" id="confirm-hidden">` stood under this
-          and is gone: three sentences explaining why the KEY is off the screen, on
-          a screen with one field waiting for an answer. The explanation moved to
-          `terms.retype`, reachable from the marked words in `confirm-ask` itself —
-          which is a <div> rather than a <p> because it can now grow a panel.
-        -->
-        <div id="confirm-ask" class="lead"></div>
-        <input id="retype" class="field" type="text" autocomplete="off" autocapitalize="off"
-               spellcheck="false" />
-        <p class="note" id="retype-note"></p>
-        <div class="row mt-s">
-          <button id="confirmed"></button>
-          <button id="show-phrase" class="secondary"></button>
-          <button id="back-setup" class="secondary"></button>
-        </div>
-      </section>
-
-      <section id="pasted" aria-labelledby="pasted-title" class="panel hidden">
-        <h2 id="pasted-title"></h2>
-        <p id="pasted-body"></p>
-        <p class="mt"><button id="pasted-ok"></button></p>
       </section>
 
       <!--
@@ -645,6 +572,13 @@
 
         <div class="chats" id="channels"></div>
 
+        <!-- §7.5.4: stays until the words are saved. "Not now" in the chat does not take this one away. -->
+        <div id="home-keep" class="waitbox keepbox hidden">
+          <p class="waithead" id="home-keep-title"></p>
+          <p id="home-keep-what"></p>
+          <button id="home-keep-show"></button>
+        </div>
+
         <div class="listrest">
           <div class="row">
             <!-- Feedback 11. The list offered a way to make a link and no way to open
@@ -708,7 +642,7 @@
           mode has no list, so this screen never appears in it. In Ghost `lockNow` covers
           instead of locking, which is a different promise and has its own control.
         -->
-        <div class="row sep">
+        <div class="row sep" id="lock-row">
           <button id="lock-now" class="secondary"></button>
           <!--
             §4.3's SECOND TIER, AS A CONTROL. ⚠️ It is in the lock's group and not in the
@@ -760,6 +694,12 @@
         </div>
         <p class="note mt-s" id="quick-note"></p>
 
+        <!-- §7.5.4: only where this browser holds the KEY by itself, and so nobody is asked for one. -->
+        <div class="row mt">
+          <button id="other-key" class="secondary"></button>
+        </div>
+        <p class="note mt-s" id="other-key-note"></p>
+
         <!--
           §7.8's ending, and §7.8 step 5's separate control beside it.
 
@@ -773,6 +713,8 @@
         <div class="row sep">
           <button id="end-here" class="secondary"></button>
           <button id="end-clear" class="secondary"></button>
+          <!-- §7.5.4 rule 18, instead of the two beside it: the words are not saved, so this one is for good. -->
+          <button id="end-unsaved" class="secondary"></button>
         </div>
         <p class="note mt">
           <button id="go-panic-home" class="linkish"></button>
@@ -947,7 +889,52 @@
 
         ⚠️ NO `<form>` HERE EITHER, for the same reason, and because a form would submit.
       -->
+      <!-- §7.5.4 rules 9 to 12. The words are written into the page when it is shown, and taken out of it when it is left. -->
+      <section id="words" aria-labelledby="words-title" class="panel hidden">
+        <h2 id="words-title"></h2>
+        <p id="words-lead" class="lead"></p>
+        <!-- ⛔ translate="no": a browser that translates the page would send the KEY to the translator, and show other words than the KEY. -->
+        <ol class="phrase wordgrid" id="words-list" translate="no"></ol>
+        <p class="note mt" id="words-once"></p>
+        <p class="note" id="words-old"></p>
+        <p class="note" id="words-nobody"></p>
+        <div class="row mt">
+          <button id="words-go"></button>
+          <button id="words-not" class="secondary"></button>
+        </div>
+      </section>
+
+      <!-- ⚠️ THE WORDS ARE NOT ON THIS PAGE (D-084): a test of what was written down is not made beside the answer. No <form>, so that no
+           password manager offers to keep two loose words. -->
+      <section id="two" aria-labelledby="two-title" class="panel hidden">
+        <h2 id="two-title"></h2>
+        <p id="two-lead" class="lead"></p>
+        <label><span id="two-a-label"></span>
+          <input id="two-a" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="mt"><span id="two-b-label"></span>
+          <input id="two-b" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <p class="note" id="two-note" role="status"></p>
+        <p class="note mt" id="two-only"></p>
+        <p class="note" id="two-server"></p>
+        <div class="row mt">
+          <button id="two-go"></button>
+          <button id="two-back" class="secondary"></button>
+        </div>
+      </section>
+
+      <section id="savefail" aria-labelledby="savefail-title" class="panel hidden">
+        <h2 id="savefail-title"></h2>
+        <p id="savefail-what" class="lead"></p>
+        <p class="note" id="savefail-why"></p>
+        <div class="row mt">
+          <button id="savefail-again"></button>
+          <button id="savefail-back" class="secondary"></button>
+        </div>
+      </section>
+
       <section id="pin-set" aria-labelledby="pin-set-title" class="panel hidden">
+        <!-- §7.5.4: the same page is the offer that follows a save, and then it first says that the save is done. -->
+        <div class="waitbox hidden" id="pin-set-saved"><p class="waithead" id="pin-set-saved-what"></p></div>
         <h2 id="pin-set-title"></h2>
         <!--
           D-200. ⚠️ NOT `#pin-set-note`, WHICH IS THE REFUSAL SLOT. This screen can now be
@@ -977,6 +964,7 @@
           <button id="pin-set-go"></button>
           <button id="pin-set-cancel" class="secondary"></button>
         </div>
+        <p class="note mt hidden" id="pin-set-forgot"></p>
         <!--
           ⚠️ THE HONEST PARAGRAPH IS ON THE SCREEN AND NOT IN A CONFIRMATION. §4.3's own
           rule for the Ghost cover, applied one screen earlier: a person deciding how much
@@ -1087,7 +1075,7 @@
         -->
         <p id="step-say" class="offscreen" role="status"></p>
         <div id="linkbox" class="hidden">
-          <div class="link" id="link"></div>
+          <div class="link" id="link" translate="no"></div>
           <!-- Round 5 item 4, and D-203: on this screen there is exactly one thing to do
                next, which is to send the link. `#share` opens the phone's own Share sheet
                and is there only where the browser has one; elsewhere `#copy` takes the
@@ -1151,6 +1139,12 @@
           </div>
         </div>
 
+        <!-- §7.5.4 rule 19. A pairing that went on by itself: nobody pressed anything to come here, so the page needs its ways off. -->
+        <div class="row mt hidden" id="wait-row">
+          <button id="wait-list" class="secondary"></button>
+          <button id="wait-cancel" class="secondary"></button>
+        </div>
+
         <!-- D-203. The friend's side of the same wait. `runJoin` shows it a few seconds
              after the claim, so an inviter whose page is open never makes it flash. -->
         <div id="friend-away" class="waitbox hidden" role="status">
@@ -1172,8 +1166,8 @@
         <div id="codebox" class="hidden">
           <p class="note mt-s mb0" id="code-was-link"></p>
           <p class="note mt-s mb0" id="code-once"></p>
-          <div class="code" id="code-text"></div>
-          <div class="spelling" id="code-spell"></div>
+          <div class="code" id="code-text" translate="no"></div>
+          <div class="spelling" id="code-spell" translate="no"></div>
           <div class="row">
             <button id="copy-code" class="secondary edged"></button>
             <button id="cancel-code" class="secondary"></button>
@@ -1210,6 +1204,7 @@
         <h2 id="verify-title"></h2>
         <p id="sas-ask" class="lead"></p>
         <div class="sas" id="sas"></div>
+        <p class="lead" id="sas-how"></p>
         <div class="note" id="sas-what"></div>
         <div class="answers mt">
           <button id="sas-ok" class="answer same"></button>
@@ -1262,8 +1257,8 @@
             gone. A renderer with no element fails loudly; an element with no renderer
             is invisible, and it is the direction that survives review.
           -->
-          <div class="m0" id="unverified-what"></div>
-          <p class="m0 mt-s"><button id="verify-now" class="secondary"></button></p>
+          <p class="m0"><strong id="unverified-ask"></strong> <span id="unverified-what"></span></p>
+          <button id="verify-now" class="secondary"></button>
         </div>
         <!--
           ⚠️ WHATSAPP'S "SYSTEM MESSAGE" — a centred chip on the wallpaper, which is
@@ -1310,6 +1305,16 @@
         </div>
 
         <div id="log" class="log"></div>
+
+        <!-- §7.5.4: the browser holds the only copy of the KEY until the person saves the 8 words. Asked once, when both have written. -->
+        <div id="chat-keep" class="waitbox keepbox hidden" role="status">
+          <p class="waithead" id="keep-title"></p>
+          <p id="keep-what"></p>
+          <div class="row">
+            <button id="keep-show"></button>
+            <button id="keep-not" class="secondary"></button>
+          </div>
+        </div>
 
         <!--
           ⚠️ THE SEND BUTTON IS A CIRCLE AND ITS LABEL IS AN `aria-label`. That is

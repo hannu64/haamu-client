@@ -49,6 +49,8 @@ export const SAMPLES = {
   // D-151's missing home again.
   "pin.digit": [[1, 8], [8, 8]],
 
+  "keep.two.word": [[3]],
+  "keep.two.wrong": [[3]],
   "chat.unreadable": [["a reason"]],
   "chat.reconnect.some": [[1], [3]],
   "deletion.confirmOne": [["Maija"]],
@@ -89,7 +91,6 @@ export const SAMPLES = {
     [1, 1],
     [3, 5],
   ],
-  "phrase.setsLeft": [[0], [1], [4]],
   // ⚠️ Four, and each one is a corner the sheet had never shown: behind as well as ahead,
   // hours as well as minutes, and the singular unit. §7.3's skew is a measurement, so all
   // four are ordinary readings rather than edge cases.

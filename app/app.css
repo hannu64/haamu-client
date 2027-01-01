@@ -356,6 +356,7 @@ h1.wordmark {
 h1.wordmark a { display: inline-block; color: inherit; text-decoration: none; padding: 0.6rem 0.8rem 0 0; margin-top: -0.6rem; }
 .gloss {
   color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 85%, var(--fg)); /* on the bar's own grey, --muted alone is 4.14:1 in the light theme */
   font-size: 0.78rem;
   margin: 0;
   line-height: 1.3;
@@ -718,10 +719,6 @@ button.edged { border-color: var(--accent); color: var(--accent); }
 .panel.tall .note { text-wrap: pretty; }
 .footrow { margin-top: auto; padding-top: 1.2rem; display: flex; flex-direction: column; }
 
-.panel .choices button.card:not(.term):not(.linkish) { display: flex; flex-direction: column; gap: 0.35rem;
-  padding: 1rem; border-radius: var(--r-lg); font-weight: 400; line-height: 1.45; }
-.cardhead { font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
-
 .waitbox { margin: 1.1rem 0 1.4rem; padding: 0.85rem 1rem; border-radius: var(--r-lg); background: var(--accent-soft); }
 .waitbox .waithead { position: relative; padding-left: 1.25rem; margin-bottom: 0.35rem; font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .waitbox .waithead::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 0.65rem; height: 0.65rem;
@@ -1063,6 +1060,14 @@ code, .link {
   padding: 0;
 }
 .chatpane > .banner { flex: 0 0 auto; margin: 0.5rem 0.75rem 0; }
+/* §7.5.4 rule 20: the line stays until it is answered, so it takes one or two rows and not five. */
+#chat-unverified:not(.hidden) { display: flex; align-items: center; gap: 0.75rem; }
+#chat-unverified p { flex: 1 1 auto; }
+#chat-unverified button { flex: 0 0 auto; }
+.chatpane > .keepbox { flex: 0 0 auto; margin: 0.5rem 0.75rem; }
+.keepbox .row { margin-top: 0.6rem; }
+#home-keep { margin: 1rem; }
+#home-keep button { margin-top: 0.6rem; }
 
 .log {
   flex: 1 1 auto;
@@ -1171,7 +1176,7 @@ code, .link {
    §5.3's stream is a notification and §5.4.1's drain is the delivery, so a
    client that cannot stream is late, not broken. */
 .live { font-size: 0.78rem; color: var(--muted); line-height: 1.3; white-space: nowrap; }
-.live.live { color: var(--accent); }
+.live.live { color: color-mix(in srgb, var(--accent) 85%, var(--fg)); } /* on the bar the accent alone is 4.36:1 in the light theme */
 
 /* The composer. WhatsApp's is a rounded field with a circular send button beside
    it, both sitting on the bar ground rather than on the wallpaper. */
@@ -1365,6 +1370,7 @@ code, .link {
   ACTION on a screen"*, and this is not an action — the action on `#write` is the
   button that says it has been written down, and that button is still the only
   filled control here. A tinted surface and a filled control are different claims.
+  (Step B: the page with the words on it comes back in part 6, and this is its box.)
 */
 .phrase {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1377,14 +1383,13 @@ code, .link {
   word-spacing: 0.4em;
   user-select: all;
 }
-.candidates { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.9rem 0; }
-.candidates label {
-  display: flex; gap: 0.6rem; align-items: baseline;
-  padding: 0.5rem 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--r);
-  cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85rem; word-spacing: 0.3em;
-}
-.candidates label:has(input:checked) { border-color: var(--accent); }
+/* The numbers are drawn and not written, so that selecting the words copies the words. */
+.wordgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.1rem; margin: 0; list-style: none; counter-reset: word; }
+.wordgrid li { counter-increment: word; white-space: nowrap; }
+.wordgrid li::before { content: counter(word); display: inline-block; width: 1.6em; color: var(--muted); }
+#two label { display: block; }
+#two-note { margin-top: 0.6rem; }
+#two label span { display: block; margin-bottom: 0.3rem; }
 /* ⚠️ THE SAME 44px FLOOR AS THE BUTTONS. Three of these take a passphrase typed on
    a phone — Phase 0.5 measured 24.4 s to type eight words at 90% accuracy — and a
    field shorter than the button beside it reads as the smaller of the two. */

@@ -241,7 +241,10 @@ export async function endSession({
   // it while the section that warns about it was being edited.
   const path = thorough ? ENDED_PATH_THOROUGH : ENDED_PATH;
   const state = outcome.confirmed ? "confirmed" : "unconfirmed";
-  const destination = `${path}#${mode === "ghost" ? `${state}-ghost` : state}`;
+  //
+  // §7.5.4 rule 18 adds two: "unsaved", where the ending was a deletion for good, and "server", where the server may
+  // still hold a list that it could not be asked to delete.
+  const destination = `${path}#${mode === "kept" ? state : `${state}-${mode}`}`;
 
   // §7.8 step 0's second half, completed: the bfcache handler now has the whole of
   // step 5 to repeat rather than a guess at it, and the parts of steps 2 and 3 that a

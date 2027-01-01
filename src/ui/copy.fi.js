@@ -136,7 +136,7 @@ export const FI = {
   "ghost.cost": "Jos tämä välilehti sulkeutuu, varaudu siihen, että keskustelu on poissa: AVAINTA ei ole eikä kopiota ole millään muulla laitteella. Selain, joka avaa välilehtesi uudelleen, voi joskus tuoda sen takaisin tälle laitteelle, joten ainoa varma tapa on lopettaa se tarkoituksella.",
   "ghost.notErased": "Kun tämä välilehti on auki, selain kirjoittaa laitteellesi. Sitä ei voi estää. Keskustelua ei kaavita pois laitteeltasi, kun välilehti menee, ja selain, joka avaa välilehtesi uudelleen, voi joskus avata sen täällä uudestaan. Jos haluat sen pois: lopeta se tarkoituksella ja tyhjennä sitten tämän sivuston tiedot selaimesi asetuksista.",
   "ghost.start": "Luo kutsulinkki",
-  "ghost.noStore": "Tämä selain ei anna tämän sivun säilyttää mitään, ei edes yhden välilehden ajan, joten keskustelulla ei ole paikkaa missä olla. AVAIMEN käyttöönotto toimii sen sijaan.",
+  "ghost.noStore": "Tämä selain ei anna tämän sivun säilyttää mitään, ei edes yhden välilehden ajan, joten keskustelulla ei ole paikkaa missä olla. Avaa haamu toisessa selaimessa.",
   "ghost.linkElsewhere": "Haamu-keskusteluja voi olla vain yksi jokaista välilehteä kohti. Avaa kutsulinkki uudessa välilehdessä tai lopeta tämä ensin.",
   "ghost.end": "Lopeta ja poista tämä keskustelu",
   "ghost.endConfirm": "Lopeta ja poista tämä keskustelu — poistaa sen tästä selaimesta nyt.\n\nAVAINTA ei ole eikä kopiota ole missään muualla, joten mikään ei voi avata sitä uudelleen. Toiselle henkilölle jää oma kopionsa siitä, mitä lähetit.",
@@ -159,11 +159,9 @@ export const FI = {
   // ⚠️ D-158: a Finnish stem is not a word — every one of these is a full form.
   // ⚠️ D-168: no verb of signing in. *kirjoita* is "write", not *kirjaudu*.
   "product.title": "Miten haamu toimii",
+  "product.more": "Lue lisää",
   "product.pageTitle": "haamu: yksityinen keskustelu yhden ystävän kanssa",
   "product.pageDescription": "Lähetä linkki ja ala jutella. Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
-  "phrase.chooseTitle": "Valitse AVAIMESI",
-  "phrase.writeTitle": "Kirjoita AVAIMESI muistiin",
-  "phrase.confirmTitle": "Kirjoita AVAIMESI uudelleen tähän",
   "unlock.title": "Avaa keskustelusi",
   "pairing.title": "Kutsulinkkisi",
   "pairing.sendTitle": "Lähetä tämä linkki ystävällesi",
@@ -468,28 +466,6 @@ export const FI = {
   "panic.toldNone": "Keskustelut poistettiin. Lopetusilmoitusta ei saatu lähetettyä, ja heidän kopionsa ovat yhä auki heidän laitteillaan.",
   "panic.fromGate": "Poista kaikki keskusteluni",
 
-  // ── phrase
-  "phrase.writeItDown": "Kirjoita se ylös ja säilytä turvallisessa paikassa. Salasanojen hallintaohjelma on paras paikka.",
-  "phrase.nobodyHasIt": "Meillä ei ole AVAINTASI, emmekä voi auttaa sinua, jos hukkaat sen.",
-  "phrase.choose": "Valitse se, joka sinun on helpoin kirjoittaa ylös.",
-  "phrase.use": "Käytä tätä",
-  "phrase.more": "Näytä 6 lisää",
-  "phrase.longer": "Haluan pidemmän AVAIMEN",
-  "phrase.capReached": "Valitse jokin näistä 10 sarjasta, joissa on 6 vaihtoehtoa — ne ovat kaikki hyviä.",
-  "phrase.capGone": "Tämä selain on tarjonnut kaikki 10 sarjaa, joissa on 6 vaihtoehtoa, eikä voi näyttää niitä uudelleen.",
-  "phrase.capGoneControl": "Poista kaikki, mitä haamu on tallentanut tänne, ja aloita alusta",
-  "phrase.written": "Olen kirjoittanut sen ylös",
-  "phrase.confirm": "Kirjoita se nyt tähän takaisin, jotta voidaan olla varmoja että se on [turvallisessa paikassa](retype).",
-  "phrase.placeholder": "Kirjoita AVAIN",
-  "phrase.showPhraseAgain": "Näytä AVAIN uudelleen",
-  "phrase.showChoicesAgain": "Näytä vaihtoehdot uudelleen",
-  "phrase.thisIsIt": "Tämä on AVAIMENI",
-  "phrase.wrong": "Tuo ei ole sama AVAIN. Tarkista mitä kirjoitit ylös ja yritä uudelleen.",
-  "phrase.pasted.title": "Liitit AVAIMEN.",
-  "phrase.pasted.body": "Varmista siis oikein huolellisesti, että se on kunnolla tallessa siellä mistä liitit sen. Jos hukkaat tämän AVAIMEN, kukaan — emme mekään — ei voi enää avata keskustelujasi.",
-  "phrase.pasted.ok": "Selvä",
-  "phrase.longPhraseNote": "10 sanaa. Kaikin muin tavoin sama.",
-
   // ── primitives
   "primitives.missing": "Tämä selain ei osaa yhtä niistä salauksen lajeista, joiden varaan tämä sovellus on rakennettu, eikä sen korvaajaa saatu ladattua.",
   "primitives.what": "Selaimen päivittäminen tai sivun avaaminen toisessa selaimessa yleensä riittää. Mitään ei ole lähetetty, eikä mitään tällä laitteella jo olevaa ole muutettu.",
@@ -501,26 +477,76 @@ export const FI = {
   "start.withKey": "Avaa AVAIMELLANI",
   "start.promise": "Vain sinä ja ystäväsi voitte lukea viestit. Viestit poistuvat itsestään 24 h kuluttua.",
   "start.noScript": "haamu tarvitsee JavaScriptin, ja se on poissa käytöstä tässä selaimessa.",
+
+  // §7.5.4, the browser that remembers. Hannu approved these on 31.12.2026.
+  "keep.title": "Haluatko säilyttää tämän keskustelun?",
+  "keep.what": "Nyt se on vain tässä selaimessa. haamu on tehnyt sinulle 8 salaista sanaa. Tallenna ne, niin keskustelu palaa, vaikka tämä laite katoaisi.",
+  "keep.show": "Näytä 8 sanaani",
+  "keep.notNow": "Ei nyt",
+  "keep.menu": "Tallenna 8 sanaani",
+  "keep.words.title": "Nämä 8 sanaa ovat AVAIMESI",
+  "keep.words.lead": "Kirjoita ne ylös tai tallenna ne salasanojen hallintaohjelmaan. Ne tuovat keskustelusi takaisin millä tahansa laitteella.",
+  "keep.words.once": "Kun olet tallentanut ne, haamu ei näytä niitä enää.",
+  "keep.words.old": "Vanhat viestit eivät palaa, vain keskustelusi ja yhteystietosi.",
+  "keep.words.nobody": "Meillä ei ole AVAINTASI, emmekä voi auttaa sinua, jos hukkaat sen.",
+  "keep.words.go": "Olen tallentanut AVAIMENI",
+  "keep.two.title": "Kirjoita kaksi sanoistasi",
+  "keep.two.lead": "Katso ne sieltä, mihin tallensit ne.",
+  "keep.two.only": "haamu kysyy vain kahta. Tarkista muut kuusi itse ennen kuin jatkat.",
+  "keep.two.server": "Keskustelulistasi menee silloin palvelimelle salattuna. Vain AVAIMESI avaa sen.",
+  "keep.two.go": "Tallenna keskustelulistani",
+  "keep.two.back": "Näytä sanat uudelleen",
+  "keep.saving": "Tallennetaan keskustelulistaasi…",
+  "keep.saved": "Keskustelulistasi on tallennettu. 8 sanaasi avaavat keskustelusi millä tahansa laitteella.",
+  "keep.listTitle": "Et ole vielä tallentanut 8 sanaasi",
+  "keep.listWhat": "Keskustelusi ovat vain tässä selaimessa. Jos sen tiedot tyhjennetään, ne menetetään lopullisesti.",
+  "keep.failTitle": "Keskustelulistaasi ei ole vielä tallennettu",
+  "keep.failWhat": "Keskustelusi toimivat täällä kuten ennenkin, ja tällä selaimella on yhä 8 sanaasi. haamu yrittää uudelleen, kun avaat sen seuraavan kerran.",
+  "keep.elsewhere": "Keskustelulistasi tallennettiin toisella välilehdellä. haamu ei näytä 8 sanaa enää.",
+  "pin.offer": "Haluatko PIN-numeron?",
+  "pin.without": "Ilman PIN-numeroa jokainen, joka käyttää tätä selainta, näkee keskustelusi.",
+  "pin.withOne": "Jos valitset PIN-numeron, haamu peittää näytön, kun olet ollut poissa. PIN-numerosi näyttää keskustelusi uudelleen.",
+  "pin.forgot": "Jos unohdat PIN-numerosi, 8 sanaasi avaavat keskustelusi.",
+  "start.shared": "Keskustelu säilyy tässä selaimessa. Jos muutkin käyttävät tätä laitetta, valitse Haamu-tila.",
+  "inapp.title": "Avaa tämä linkki omassa selaimessasi",
+  "inapp.what": "Tämä sivu on auki toisen sovelluksen sisällä, eikä keskustelusi välttämättä säily siellä. Kopioi linkki ja avaa se selaimessa, jota tavallisesti käytät.",
+  "inapp.first": "Tee tämä ennen kuin liityt: linkki toimii vain kerran.",
+  "inapp.copy": "Kopioi linkki",
+  "inapp.here": "Liity silti täällä",
+  "here.silent": "haamu ei saa nyt auki tämän selaimen keskusteluja. Mitään ei ole poistettu. Sulje muut haamun välilehdet ja yritä uudelleen. Jos olet tallentanut 8 sanaasi, voit avata keskustelusi myös niillä.",
+  "here.again": "Yritä uudelleen",
+  "here.mine": "Takaisin keskusteluihini",
+  "here.noStore": "Tämä selain ei anna haamun tallentaa mitään, joten keskustelua ei voi säilyttää täällä. Käytä Haamu-tilaa tai avaa haamu toisessa selaimessa.",
+  "here.otherKey": "Avaa toisella AVAIMELLA",
+  "here.otherKeyNote": "Tämän selaimen keskustelut säilyvät. Ne palaavat, kun avaat haamun seuraavan kerran.",
+  "here.server": "Keskustelulistasi on vain tässä selaimessa. Kun tallennat 8 sanaasi, lista menee myös palvelimelle, salattuna AVAIMESI alle.",
+  "roster.failure.list_unreadable": "haamu ei pysty lukemaan keskustelulistaasi. Lista on vain tässä selaimessa, koska 8 sanaa ei ole tallennettu. Sulje tämä sivu, avaa haamu uudelleen ja yritä vielä kerran. Jos tämä toistuu, keskusteluja ei saa takaisin, ja voit vain poistaa ne ja aloittaa alusta.",
+  "roster.failure.list_gone": "Keskustelusi poistettiin tämän selaimen toisella välilehdellä, joten täällä ei tallennettu mitään.",
+  "roster.failure.list_not_stored": "Tämä selain ei saanut muutosta tallennettua, joten mitään ei muutettu. Laitteen tila voi olla lopussa. Vapauta tilaa ja yritä uudelleen.",
+  "roster.failure.identity_ended": "Keskustelusi poistettiin tämän selaimen toisella välilehdellä, joten täällä ei tallennettu mitään.",
+  "pairing.code.keep.remembered": "Koodi toimii 24 h. Jos muutat mielesi tai luit sen väärälle henkilölle, peruuta se. Voit sulkea tämän selaimen. Kun avaat haamun täällä uudelleen, se jatkaa koodin kanssa.",
+  "pairing.second": "Sinulla on keskustelu, jonka aloittaminen on vielä kesken. Jos jatkat, se peruutetaan ja sen kutsulinkki lakkaa toimimasta. Jatketaanko?",
+  "ending.unsaved.control": "Poista keskusteluni tästä selaimesta",
+  "ending.unsaved.ask": "Tämä poistaa kaikki keskustelusi lopullisesti. Et ole tallentanut 8 sanaasi, joten mikään ei tuo keskusteluja takaisin.",
+  "ending.unsaved.tell": "haamu yrittää kerran kertoa ystävillesi, että lopetit keskustelun. Heille jäävät heidän omat kopionsa.",
+  "ending.unsaved.other": "Tässä selaimessa on myös keskusteluja, joiden 8 sanaa ei ole tallennettu. Nekin poistetaan lopullisesti.",
+  "ending.unsaved.server": "Keskustelusi poistettiin täältä. Palvelin ei vastannut, joten salattu keskustelulistasi voi olla siellä yhä. Voit tyhjentää sen 8 sanallasi: paina etusivulla ”Poista kaikki keskusteluni”.",
+  "ending.unsaved.done": "Et ollut tallentanut 8 sanaasi, joten mikään ei tuo keskusteluja takaisin.",
+
   "invited.title": "Sinut on kutsuttu yksityiseen keskusteluun",
   "invited.lead": "Ei tiliä, ei puhelinnumeroa, ei sähköpostia, ei mitään asennettavaa.",
   "invited.go": "Liity keskusteluun",
   "invited.withKey": "Liity AVAIMELLANI",
   "invited.what": "Mikä haamu on?",
   "invited.ghost": "Liity Haamu-tilassa",
-  "keep.title": "Miten haluat säilyttää tämän keskustelun?",
-  "keep.key": "AVAIMELLA",
-  "keep.keyWhat": "Kirjoitat ylös 8 sanaa. Ne tuovat keskustelusi takaisin millä tahansa laitteella. Vanhat viestit eivät palaa.",
-  "keep.tab": "Vain tässä välilehdessä (Haamu-tila)",
-  "keep.tabWhat": "Mitään ei tarvitse kirjoittaa ylös. Jos suljet tämän välilehden, keskustelu yleensä menetetään.",
-  "keep.have": "Minulla on jo AVAIN",
 
   // ── product
   "product.name": "haamu",
   "product.gloss": "",
   "product.endedTitle": "haamu — loppunut",
   "product.what.0": "haamu on **turvallinen viestisovellus**. Siinä ei ole **tilejä, käyttäjätunnuksia eikä salasanoja**. Se ei koskaan kysy puhelinnumeroasi tai sähköpostiosoitettasi.",
-  "product.what.1": "Sen sijaan saat **8 sanaa**, jotka ovat keskustelujesi salainen [AVAIN](key). AVAIN on identiteettisi, eikä se koskaan lähde tältä laitteelta. Kirjoita se ylös turvalliseen paikkaan, sillä se on ainoa tie takaisin keskusteluihisi ja yhteystietoihisi. Meillä sitä ei ole, emmekä voi auttaa sinua jos hukkaat sen.",
-  "product.what.2": "Uuden keskustelun aloitat lähettämällä [kutsulinkin](invite-link), jonka voi **avata vain kerran**. Vanhat keskustelut säilyvät AVAIMESI takana. Viestit poistuvat itsestään 24 h kuluttua.",
+  "product.what.1": "haamu tekee sinulle salaisen [AVAIMEN](key): **8 sanaa**. Tallenna se, kun haamu näyttää sen sinulle, sillä vain sillä saat keskustelusi ja yhteystietosi takaisin, jos ne katoavat tästä selaimesta. Meillä sitä ei ole, emmekä voi auttaa sinua, jos hukkaat sen.",
+  "product.what.2": "Uuden keskustelun aloitat lähettämällä [kutsulinkin](invite-link), jonka voi **avata vain kerran**. Keskustelusi säilyvät tässä selaimessa, ja AVAIN tuo ne takaisin toisella laitteella. Viestit poistuvat itsestään 24 h kuluttua.",
   "product.what.3": "Kun keskustelu on alkanut, vain sinä ja ystäväsi voitte lukea sen. [Palvelin](server) **ei pysty lukemaan sitä**.",
 
   // ── roster
@@ -565,11 +591,7 @@ export const FI = {
   "terms.key.body.0": "Se on 8 lyhyttä sanaa, jotka arvotaan tällä laitteella sillä hetkellä kun otat sen käyttöön. Ne lukitsevat keskustelusi ja yhteystietosi.",
   "terms.key.body.1": "Itse sanat eivät koskaan lähde tältä laitteelta. Yksi niistä laskettu numero kyllä matkustaa: sen alle palvelin arkistoi keskustelulistasi, jotta muut laitteesi löytävät sen. Sitä numeroa ei voi muuttaa takaisin sanoiksesi.",
   "terms.key.body.2": "AVAIN isoin kirjaimin tarkoittaa aina näitä sinun sanojasi.",
-  "terms.key.body.3": "Sen takana ei ole tiliä, ei sähköpostiosoitetta eikä mitään tapaa nollata sitä. Jos se hukkuu, kukaan ei voi avata keskustelujasi — emme mekään.",
-  "terms.retype.label": "turvallisessa paikassa",
-  "terms.retype.title": "Miksi se kirjoitetaan uudelleen",
-  "terms.retype.body.0": "Kirjoita AVAIN tähän uudelleen, koska haluamme olla varmoja että olet kirjoittanut sen ylös. Emme voi auttaa sinua, jos hukkaat sen.",
-  "terms.retype.body.1": "Voit palata katsomaan sitä ja kirjoittaa sen ylös tai kopioida sen turvalliseen paikkaan. Salasanojen hallintaohjelma on AVAIMELLE hyvä paikka.",
+  "terms.key.body.3": "Sen takana ei ole tiliä, ei sähköpostiosoitetta eikä mitään tapaa nollata sitä. Jos hukkaat sen, keskustelusi aukeavat vain selaimessa, jossa ne ovat yhä tallella, emmekä me voi tuoda niitä takaisin.",
   "terms.invite-link.label": "kutsulinkki",
   "terms.invite-link.title": "Kutsulinkki",
   "terms.invite-link.body.0": "Se on verkko-osoite, jonka perässä on salaisuus. Salaisuus on #-merkin jälkeinen osa, eivätkä selaimet koskaan lähetä sitä osaa palvelimelle — niinpä kutsulinkki voi kulkea palvelimen kautta ilman että palvelin saa tietää mitä siinä on.",
@@ -619,10 +641,12 @@ export const FI = {
   "unlock.stale": "Palvelin tarjosi vanhempaa keskustelulistaa kuin tämä laite on jo nähnyt. Näin ei pitäisi käydä. Täällä ei ole muutettu mitään; yritä myöhemmin uudelleen äläkä muodosta mitään pariliitosta uudelleen kanavaa pitkin, josta et ole varma.",
 
   // ── verification
-  "verification.unverified": "[Kuutta numeroa](six-digits) ei ole vertailtu tässä keskustelussa.",
+  "verification.ask": "Onko tämä varmasti ystäväsi?",
+  "verification.unverified": "Ette ole vielä vertailleet kuutta numeroa.",
+  "verification.how": "Vertailkaa niitä puhelimessa tai kasvokkain. Älä kirjoita niitä tähän keskusteluun.",
   "verification.tripwireTitle": "Joku muu avasi tämän keskustelun kutsulinkin",
   "verification.tripwire": "Joku muu kuin ystäväsi sai tämän kutsulinkin ja yritti käyttää sitä. Keskustelu meni sille, joka vastasi ensin, eikä mikään täällä kerro, onko tämä ystäväsi.\n\nVertaile [kuusi numeroa](six-digits) ystäväsi kanssa ääneen. Jos ne täsmäävät, tämä on ystäväsi. Jos eivät täsmää, poista tämä keskustelu ja muodosta pariliitos uudelleen uudella kutsulinkillä, joka lähetetään eri tavalla.\n\nTämä ilmoitus säilyy, kunnes keskustelu poistetaan. Numeroiden vertailu ei poista sitä: se kertoo, kuka on toisessa päässä — ei sitä, ettei kukaan muu ole koskaan pitänyt kutsulinkkiä hallussaan.",
-  "verification.check": "Vertaile kuusi numeroa",
+  "verification.check": "Vertaile",
   "verification.checkLater": "Nämä ovat samat kuusi numeroa kuin keskustelun alkaessa. Lue ne ystävällesi ja vertailkaa.",
   "verification.matched": "Ne ovat samat",
   "verification.notNow": "Ei nyt",
@@ -703,6 +727,8 @@ export const FI_BUILT = {
   "pin.digit": (i, n) => `Numero ${i} / ${n}`,
 
   // ── chat
+  "keep.two.word": (n) => `Sana ${n}`,
+  "keep.two.wrong": (n) => `Sana ${n} ei ole oikein. Tarkista, mitä tallensit, ja yritä uudelleen.`,
   "chat.unreadable": (reason) => `Saapui viesti, jota ei voitu lukea (${reason}).`,
 
   // ⭐⭐ THE SINGULAR SAYS LESS THAN THE ENGLISH DOES, BY HANNU'S RULING, and it is the one
@@ -776,12 +802,6 @@ export const FI_BUILT = {
   // Putting the noun back after the digit gives the case somewhere to live.
   "panic.told": (n, of) =>
     `${count(of, "keskustelu", "keskustelua")} poistettu, ja lopetusilmoitus lähetettiin toiselle henkilölle ${n} keskustelussa.`,
-
-  // ── phrase
-  // ⭐ The zero branch is its own sentence and had never been on a review sheet in any of
-  // the 27 rounds (D-156). Lowercase, like the English: it sits under the list.
-  "phrase.setsLeft": (left) =>
-    left > 0 ? `${count(left, "sarja", "sarjaa")} jäljellä` : "ei enempää sarjoja — valitse jokin näistä",
 
   // ── roster
   // ⚠️ *edellä* / *jäljessä* — ahead / behind. Only the first of these four corners had

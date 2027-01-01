@@ -84,6 +84,24 @@ echo "=== elsewhere.mjs — D-168, a second holder of the KEY, over a faked tran
 node test/elsewhere.mjs
 
 echo
+echo "=== locallist.mjs — §7.5.4's list that lives in one browser, over the real record layer ==="
+# ⭐ The only thing replaced is IndexedDB, by `storage/db.js`'s own Map. Two tabs are two
+# clients over one of those, and every place where they can meet is stopped at on purpose. That a
+# real browser keeps its half (one transaction at a time, across tabs) is for a browser probe.
+node test/locallist.mjs
+
+echo
+echo "=== savelist.mjs — §7.5.4 rule 9, a save that is interrupted at every one of its steps ==="
+# ⭐ The steps are counted by one undisturbed save, and then each of them gets its accident: a
+# tab that dies, an answer that is lost, another tab, another device. A new step is covered on the day it is added.
+node test/savelist.mjs
+
+echo
+echo "=== remembered.mjs — §7.5.4's record: the browser that opens an identity by itself, and its ending ==="
+# Real records over a store in memory. Two tabs and a real IndexedDB are in a browser, in our own probes.
+node test/remembered.mjs
+
+echo
 echo "=== storage.mjs — what reaches disk, and under which key ==="
 # No browser: `storage/db.js` ships a Map-backed handle with IndexedDB's own key
 # ordering, so the layer that decides what is encrypted, under which key and into

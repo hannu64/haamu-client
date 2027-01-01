@@ -29,23 +29,9 @@ const INFO_PICKLE_KEY = "lpm-pickle-key-v1";
  */
 export const ARGON2_PARAMS = Object.freeze({ m: 128 * 1024, t: 3, p: 1, outLen: 32 });
 
-/** §7.4: 8 words by default; 10 for the one quiet alternative. */
+/** §7.4: 8 words. Until step B (31.12.2026) a person could ask for 10, and those KEYs still open. */
 export const PHRASE_WORDS = 8;
 export const PHRASE_WORDS_LONG = 10;
-
-/**
- * §7.4: six candidates per set, at most ten sets in the life of one setup.
- *
- * ⚠️ The cap is what makes 76.8 bits a floor rather than a description. Free
- * regeneration made the worst case log2(candidates ever seen) — a number that
- * fell by a fraction of a bit every time the user pressed a button. Nothing about
- * that was dangerous numerically; it was structurally fatal, because §7.2's
- * safety argument names a figure and a figure that decrements with a button press
- * cannot be bound. **The count MUST survive a reload of the setup flow** or the
- * cap is decorative.
- */
-export const CANDIDATES_PER_SET = 6;
-export const MAX_CANDIDATE_SETS = 10;
 
 /**
  * §7.2's `canonical()`. NORMATIVE, and it applies identically at generation and
@@ -217,16 +203,6 @@ export function generatePhrase(words = PHRASE_WORDS) {
   const out = [];
   for (let i = 0; i < words; i++) out.push(WORDLIST[randomIndex(WORDLIST.length)]);
   return out.join(" ");
-}
-
-/**
- * One set of candidates (§7.4). The caller shows all six, uses the chosen one,
- * and discards the other five **and the index of the choice** — never transmitted,
- * never logged. Choosing 1 of N uniformly generated phrases costs exactly log2(N)
- * bits of min-entropy in the worst case, and that is the 5.91 already deducted.
- */
-export function generateCandidates(words = PHRASE_WORDS, count = CANDIDATES_PER_SET) {
-  return Array.from({ length: count }, () => generatePhrase(words));
 }
 
 /**
