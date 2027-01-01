@@ -5,7 +5,7 @@
 // DELIVERY, and that the two have to be arranged so no message can fall between
 // them.
 //
-//   connect → drain → wake → drain → … → the connection dies → drain → reconnect
+//   drain → connect → drain → wake → drain → … → the connection dies → drain → reconnect
 //
 // ⚠️⚠️ ONE STREAM PER CHANNEL, NOT THREE, AND THIS IS A DECISION RATHER THAN AN
 // OMISSION (PROTOCOL 0.8.9, D-054). §5.3's stream is opened on A MAILBOX; §4.1
@@ -188,7 +188,13 @@ export function startLive(
         token,
         eventSource,
         signal: session.signal,
-        onReady: () => report(LIVE),
+        // ⚠️ AND READ ONCE MORE, NOW THAT THE SERVER TELLS US (PROTOCOL §5.3.5). The drain before this connection cannot have seen a message that
+        // was stored while the connection was being made, and nobody signals that one. It waited for the next poll: 20 s in a
+        // new chat, up to FLOOR_POLL_MS at a renewal. The server listens before it says `ready`, so after this nothing can fall between.
+        onReady: () => {
+          report(LIVE);
+          void drainNow();
+        },
         onWake: () => {
           void drainNow();
         },

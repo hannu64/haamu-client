@@ -497,6 +497,7 @@ section("§7.8 step 1 — and the wake-path drain, which no loop is holding");
   last.emit("ready");
   for (let i = 0; i < 50 && running.state !== live.LIVE; i++) await tick();
   equal("the stream is live, so no loop is sitting on a drain", running.state, live.LIVE);
+  await running.drainNow.idle(); // the drain that `ready` starts (below); the one this block is about is the wake's
 
   blocking = true;
   last.emit("wake"); // §5.3's wake → `void drainNow()`; nobody holds this promise
@@ -511,6 +512,46 @@ section("§7.8 step 1 — and the wake-path drain, which no loop is holding");
   release();
   await stopping;
   check("and it resolves once that drain is finished too", stopped);
+}
+
+// The drain comes before the connection, so a message stored between the two is seen by neither, and no wake is sent for it.
+// Until 01.01.2027 it waited for the next poll. `probe-late-first.mjs` measures the same in two browsers.
+section("§5.3.5 — the mailbox is read again as soon as the connection is open");
+
+{
+  let reads = 0;
+  const api = {
+    signed: async (method, path) => {
+      if (method === "GET" && path.endsWith("/messages")) return reads++, { messages: [] };
+      return path.endsWith("/stream-token") ? { token: "t" } : {};
+    },
+  };
+  const channel = messageFlow.openChannel({
+    scope: "test",
+    api,
+    backend: sessionStore.memoryBackend(),
+    pickleKey: sessionStore.randomPickleKey(),
+    channelRoot: new Uint8Array(32).fill(0x5e),
+    role: ROLE_JOINER,
+  });
+
+  last = null;
+  const running = live.startLive(channel, { eventSource: Fake, random: () => 0 }); // random 0: the shortest pause, 0.75 s
+  const opened = async (before) => {
+    for (let i = 0; i < 3000 && last === before; i++) await new Promise((r) => setTimeout(r, 1));
+    await running.drainNow.idle();
+  };
+  for (const which of ["the first connection", "a renewed one"]) {
+    const before = last;
+    await opened(before);
+    check(`${which} is opened`, last !== before);
+    const earlier = reads;
+    last.emit("ready");
+    await running.drainNow.idle();
+    equal(`⛔ ${which}: all three mailboxes are read after \`ready\``, String(reads - earlier), "3");
+    last.emit("bye"); // the server's lifetime is over
+  }
+  await running.stop();
 }
 
 done();

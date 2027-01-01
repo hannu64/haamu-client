@@ -5546,6 +5546,45 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-215. ⭐⭐ "Keep this chat?": asked once, when there is something to lose
+
+**2027-01-01.** Part 6 of the easier start. The browser has held the 8 words since D-213, and now the person can take them out of it. **Not live.**
+
+- **The question comes when both have written.** Before that there is nothing to keep, and a question about 8 secret words in an empty chat is the setup page that this work took
+  away. After "Not now" the chat does not ask again. The list keeps a box and the menu a line (Hannu, 31.12.2026).
+- **Two of the words are typed back, and the product says what that proves**: the chat list is saved. It does not say that the written KEY is right. It asks the person to check
+  the other six.
+- **The page that asks for two words does not hold the eight.** They are read from the store again for the comparison, and every page that is left is emptied.
+- **The PIN is offered on the page that says "saved"**, because that is the first moment at which a forgotten PIN has a way back. "Not now" is a full answer, and the list keeps "Choose a PIN".
+- **The chat opens before the six digits are compared**, with a line on top until there is an answer. The digits page says not to write them in that chat, which is now open behind it.
+- ⭐ **One tab at a time has the chats, so "another tab" means "another tab takes over in the middle".** The first journeys had two tabs side by side, which cannot happen. Taking over
+  while the server was answering showed three faults: the new tab did not go on with the save, it did not know about "Not now", and the old tab opened the PIN page over "this is
+  open in another tab". ➡️ **Test the handover, not the neighbours.**
+- **The page tells the browser's translator to leave the words alone** (`translate="no"`, on the words, the link and the code). A browser that translates pages by itself would send
+  the KEY to the translator, and the person would write down words that are not the KEY.
+- **Before the save the browser is asked to keep this site's storage** (`navigator.storage.persist()`), because it has the only copy. The answer is shown to nobody, and Firefox is
+  not asked, because it would ask the person.
+- ⭐ **Every rule was switched off once, and nine times no check noticed.** Three about the browser's own store had been checked only against the stand-in of the module tests. "Covered
+  when it is left" never ran, because the browser of the checks reloads a page that it goes back to. Nobody had let a chat open behind the cover, damaged the count of wrong PINs,
+  met a browser that takes a write and does not keep it, taken over before a save had left a trace, or pressed "Try again" twice. All nine rules held. ➡️ **A check that is green with its rule switched off checks something else.**
+- Guards: `test/remembered.mjs`, `test/app-document.mjs`, `probe-remembered-browser.mjs` (the journeys `keep`, `save`, `notsaved`, `midsave`, `tabs`, `aside`, `store`, `tries`, `forgets`, and more in
+  `pin`), `probe-remembered-contrast.mjs`, and 40 rules that are switched off one at a time (`step-b/mutweb.py`).
+
+### D-214. ⭐⭐ Read, connect, and read again: a message could fall between the first two
+
+**2027-01-01.** In a new chat the first message sometimes came after 20 seconds and not at once. Nothing was lost.
+
+- **What happened.** The app read the mailbox, then opened its live connection. A message stored between the two was not in the first reading, and the server told nobody about it,
+  because nobody was listening yet. The next reading was the poll, 20 seconds later. When a connection was renewed (every 30 minutes, or after a lost network) the same message
+  could wait for up to five minutes.
+- **The repair.** One more reading as soon as the server says that the connection is open. The server listens before it says so, so nothing can fall between any more.
+- **Why nothing said so.** The checks ran beside a server that answers in a millisecond, where the gap is almost closed. It showed when 48 browsers ran at once: 1 chat in 24.
+  `probe-late-first.mjs` holds the connection back for 2.5 seconds on purpose, so the gap is there every time: 20.0 s before, 2.5 s after. The same lesson as D-205: a quick local
+  network hides a fault that a phone meets.
+- ➡️ **"Look first, then listen" always has a gap. Listen first, then look.** The comment above the code said that the two had to be arranged so that no message can fall between
+  them, and named the order that lets one fall.
+- Guards: `test/stream.mjs` (the first connection and a renewed one), `probe-late-first.mjs`.
+
 ### D-213. ⭐⭐ Start and Join without a KEY: this browser remembers, and says so when it cannot
 
 **2026-12-31.** Part 5 of the easier start. "Start a private chat" and "Join the chat" make the 8 words themselves and show nothing. The browser holds them, and the next
