@@ -463,7 +463,8 @@ export const FI = {
   "panic.keeps": "Poistettujen keskustelujen päivämäärät tallennetaan AVAIMESI taakse. Niitä ei näytetä millään ruudulla.",
   "panic.otherSide": "Lopetusilmoitus lähetetään jokaiselle, jonka kanssa puhuit. Tämä ei poista mitään heidän laitteiltaan eikä pysäytä mitään, mikä on jo matkalla heille.",
   "panic.survives": "AVAIMESI toimii tämän jälkeenkin ja avaa tyhjän listan. Tämä poistaa keskustelut, ei AVAINTASI.",
-  "panic.done": "Keskustelusi on poistettu listalta. Tämä laite on tyhjennetty.",
+  "panic.done": "Keskustelusi on poistettu listalta.",
+  "panic.cleared": "Tämä laite on tyhjennetty.",
   "panic.toldNone": "Keskustelut poistettiin. Lopetusilmoitusta ei saatu lähetettyä, ja heidän kopionsa ovat yhä auki heidän laitteillaan.",
   "panic.fromGate": "Poista kaikki keskusteluni",
 

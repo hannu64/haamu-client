@@ -3068,7 +3068,9 @@ export const panic = {
     "Your KEY keeps working afterwards, and opens an empty list. This deletes chats, " +
     "not your KEY.",
 
-  done: "Your chats have been deleted from the list. This device has been cleared.",
+  // Two strings since 31.12.2026, and the same words: the second is shown only where it is true.
+  done: "Your chats have been deleted from the list.",
+  cleared: "This device has been cleared.",
 
   // §6.7.1, from here. ⚠️ SENT, NEVER SEEN — the same rule as the single deletion.
   // ⚠️ BOTH NUMBERS ARE COMPUTED AND SO IS THE GRAMMAR (D-082). "the other person"

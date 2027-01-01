@@ -3300,8 +3300,8 @@ async function runPanicWipe(phrase) {
     keys,
     // A throwaway pair of stores. This flow must work on a browser with nothing in
     // it, and must not write a cached roster to one it is about to tell to forget.
-    storage: memoryStore(),
-    durable: memoryStore(),
+    storage: vaults.throwawayRecords(),
+    durable: vaults.throwawayRecords(),
   });
   await roster.load({ network: true, reason: rosterFlow.SETUP });
   // ⚠️ READ BEFORE THE PURGE EMPTIES IT. `purgeEverything` replaces `channels`
@@ -3310,8 +3310,32 @@ async function runPanicWipe(phrase) {
   const doomed = roster.channels();
   await roster.purgeEverything();
   const told = await tellThemAll(doomed);
+  const cleared = await clearThisBrowserOf(keys);
   endings.overwriteKeys(keys);
-  return { told, of: doomed.length };
+  return { told, of: doomed.length, cleared };
+}
+
+/**
+ * What this browser still holds of the identity that was just emptied. Its own copy of the list is what the next KEY typed here would open, so
+ * without this the chats came back on the screen after "This device has been cleared" (31.12.2026). With a session open, the ending
+ * that follows does it. Gives back whether it is true.
+ */
+async function clearThisBrowserOf(keys) {
+  if (session) return true;
+  let db = null;
+  try {
+    db = await dbs.openDatabase({ existingOnly: true });
+    const vault = vaults.openVault({ db, localKey: keys.localKey });
+    await vault.endSession();
+    await vault.unlock.forget(await vaults.identityDigest(keys.rosterId));
+    return true;
+  } catch (err) {
+    if (err?.reason === dbs.NO_DATABASE) return true; // haamu has never been opened here
+    noteProblem(err);
+    return false;
+  } finally {
+    db?.close();
+  }
 }
 
 /**
@@ -3375,22 +3399,6 @@ async function tellThemAll(entries) {
     }
   }
   return told;
-}
-
-/** A store that satisfies the interface and keeps nothing. */
-function memoryStore() {
-  const m = new Map();
-  return {
-    async get(k) {
-      return m.has(k) ? m.get(k) : null;
-    },
-    async set(k, v) {
-      m.set(k, v);
-    },
-    async delete(k) {
-      m.delete(k);
-    },
-  };
 }
 
 const entryForHash = (hash) => hashed.get(hash) ?? null;
@@ -3961,6 +3969,7 @@ async function openHome() {
  * there is not.
  */
 async function backToStart() {
+  if (!session) return showGate(); // the deletion on the front page has no session, and this button did nothing after it
   if (!isGhost()) return openHome();
   const entry = await session.ghost.channel();
   if (!entry) return showGhostStart();
@@ -6255,7 +6264,8 @@ $("panic-go").addEventListener("click", async () => {
   if (session) await endHere({ thorough: false });
   else {
     only("failure");
-    text("failmsg", `${copy.panic.done} ${describeTelling(result)} ${copy.panic.reach}`);
+    text("failure-title", copy.panic.control); // the heading of this panel is about a pairing otherwise
+    text("failmsg", [copy.panic.done, result.cleared && copy.panic.cleared, describeTelling(result), copy.panic.reach].filter(Boolean).join(" "));
     text("failcode", "");
   }
 });

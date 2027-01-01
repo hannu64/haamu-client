@@ -476,6 +476,32 @@ export function openVault({ db, localKey }) {
 }
 
 /**
+ * `records`' interface over nothing: for a flow that must leave no trace in this browser (§7.3.1a, typed at the front page).
+ *
+ * ⛔ IT STANDS HERE AND NOT WHERE IT IS USED. The app had its own copy with `get`, `set` and `delete`; when D-170 gave `records` its
+ * `attempt` on 27.08.2026 the copy did not follow, and "Delete all my chats" stopped at an error for four months without deleting
+ * anything. `test/elsewhere.mjs` runs that deletion over THIS object.
+ */
+export function throwawayRecords() {
+  const m = new Map();
+  return {
+    async get(key) {
+      return m.has(key) ? m.get(key) : null;
+    },
+    async attempt(key) {
+      const found = m.has(key);
+      return { found, ours: found, value: found ? m.get(key) : null, token: null };
+    },
+    async set(key, value) {
+      m.set(key, value);
+    },
+    async delete(key) {
+      m.delete(key);
+    },
+  };
+}
+
+/**
  * Ghost mode's store — §7.6, and the rule is the whole of it: the root, the role,
  * the generation and ALL Olm session state live in `sessionStorage` and NOWHERE
  * ELSE. No IndexedDB, no `localStorage`, no Cache Storage, no cookie.

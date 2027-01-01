@@ -798,4 +798,33 @@ const spanOf = (list) => list.find((w) => w.kind === "elsewhere")?.span ?? "(no 
   );
 }
 
+// ============================================================================
+
+section("§7.3.1a — \"Delete all my chats\", typed at the front page, over the store the app gives it");
+
+{
+  // ⚠️ THE APP'S OWN STORE AND NOT THIS FILE'S. Every other check here hands `openRoster` a fake that has whatever it needs, and
+  // that is how the app's copy could lack a method for four months: this deletion stopped at a TypeError before it sent anything.
+  const { throwawayRecords } = await import("../src/storage/vault.js");
+  const server = fakeServer();
+  const owner = device(server.api, keys);
+  await owner.create();
+  await owner.addChannel({ root: root(1), name: "one", role: "I" });
+  await owner.addChannel({ root: root(2), name: "two", role: "J" });
+
+  const wipe = rosterFlow.openRoster({ api: server.api, keys, storage: throwawayRecords(), durable: throwawayRecords() });
+  let stopped = "";
+  try {
+    await wipe.load({ network: true });
+    equal("it finds the chats to delete, on a browser that has never seen this KEY", String(wipe.channels().length), "2");
+    await wipe.purgeEverything();
+  } catch (err) {
+    stopped = `${err?.name}: ${err?.message}`;
+  }
+  equal("⛔⛔ and nothing stops it", stopped, "");
+  const after = device(server.api, keys);
+  await after.load({ network: true });
+  equal("⛔⛔ a device that asks the server afterwards finds none", String(after.channels().length), "0");
+}
+
 done();

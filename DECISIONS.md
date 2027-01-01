@@ -5546,6 +5546,86 @@ once sampling the screen before the auto-send resolved (the next two checks alre
 worked), once matching against a string its own log-truncation had cut. Neither was a product
 fault.
 
+### D-213. ⭐⭐ Start and Join without a KEY: this browser remembers, and says so when it cannot
+
+**2026-12-31.** Part 5 of the easier start. "Start a private chat" and "Join the chat" make the 8 words themselves and show nothing. The browser holds them, and the next
+visit opens the chats. The three-card choice, the six KEYs to pick from, and typing the KEY back are gone from the app. **Not live**: the page that shows the words to
+the person is part 6, and nothing of this goes out before it.
+
+- **"Nobody has been here", "here, and it does not open" and "no answer" are three answers**, and only the first may show a newcomer's page. The other two say that nothing
+  has been deleted. A client that took silence for a new visitor would make a second identity over the first.
+- **One name for the record.** Two tabs that start in the same moment cannot make two people: the store refuses the second.
+- **The app itself cannot say what it has not looked at.** `only()`, the one place that shows a screen, holds everything back while the cover is up. A pairing that went on, a
+  notice or a second tab cannot paint over it, and none of them had to be taught.
+- **A page is covered when it is left.** Covering it on the way back is a race against the browser, which shows the old picture first.
+- **The wrong PINs are counted before the comparison and in the store.** A reload gave five new tries otherwise.
+- **The way out of a broken record is a deletion, and it is offered nowhere else.** Its question is the one for "for good".
+- **A sentence that is true on one screen was false on the next.** The line about a waiting link said "this browser closed before that happened". In a browser that goes on by itself
+  nothing closed. It says "Still waiting for your friend" there, which was approved already.
+- ⭐ **Every older browser check had to learn the new way in**, because most of them began on the screens that are gone. They make a KEY outside the page now and type it
+  (`helper-pin.mjs`, one place), which is also what they are about: somebody who has one.
+- Guards: `test/remembered.mjs`, `test/inflight.mjs`, `test/app-document.mjs`, and `probe-remembered-browser.mjs`: ten journeys, among them a store that never answers, a record
+  from a later version, a damaged list, a second pairing over an unfinished one, and somebody else's KEY beside it.
+
+### D-212. ⛔⛔ "Delete every chat, everywhere" did nothing for four months, and nobody was told
+
+**2026-12-31.** §7.3.1a's deletion is typed on the front page or reached from the list. From 27.08.2026 it stopped at `storage.attempt is not a function` after the KEY had
+been typed. The person saw "Something went wrong". The server was never asked, nothing was deleted, and no friend was told.
+
+- **What had happened.** D-170 gave the record layer a new read, `attempt`, and `openRoster` began to call it. Every store in `src/` and in the tests got it. The app had one more
+  store, eight lines of its own in `app.js` for this one deletion, and that one did not.
+- **Why no test said so.** No module test ran this deletion at all, and the store that was wrong was one that only the app made. A browser script walked it to the end in
+  an early round (`browser-feedback17.mjs`). Only a comment remembers it: it was not kept among the checks that run today.
+- **The repair.** The store is made by `storage/vault.js` now (`throwawayRecords`), and `test/elsewhere.mjs` runs the deletion over that same function. Without `attempt` it is red.
+- **Behind it stood a second fault that nobody could have met.** From the front page the deletion emptied the server's list and left this browser's own sealed copy of it. The page said
+  "This device has been cleared", and the next KEY typed there showed the old chats again. The copy, the messages and the passkey's record go now, and that
+  sentence is shown only where they did.
+- Two smaller ones: the page after the deletion was headed "Pairing did not complete", and its button did nothing where no KEY was open.
+- ➡️ **An emergency exit has to be opened now and then.** It is the control that is used least and may fail least, so its check belongs in every sweep. It is there now:
+  `probe-panic.mjs` makes an identity and a friend, deletes from the front page, and asks the friend and the server.
+
+### D-211. ⭐⭐ Saving the list: this browser answers for it until the server has been seen to hold it
+
+**2026-12-31.** Part 4 of the easier start: `promote()`, the save that a person asks for once. The list of chats goes from one browser to the server, and after that
+the 8 words open it anywhere. Nothing in the app calls it yet, so nobody meets it.
+
+- **The plan had a gap, and writing the test for it found it.** Changes made during the save were to wait, and go to the server after the switch. In between they were in
+  the memory of one tab. They go before the switch now, as further ordinary writes, and the switch waits until the server holds everything.
+- **The bytes are written down before they are sent, and not only a fingerprint of them.** After a closed tab the next one sends the same bytes again, and "there is
+  already a list" can be answered by looking at it: ours, or somebody else's.
+- **Somebody else's list under the same words is the same person.** They lost the answer, went to another device, and wrote from there. Both lists are merged, and
+  they are told once that there was another place. The plan called this an error.
+- **The switch is one transaction over two stores.** The list here goes, the copy and the mark come, and the words leave the browser's record in the same moment.
+  Before it, the words are there to be shown again. `db.swap` can do that now.
+- **The numbers of the two lists have nothing to do with each other.** The one in the browser counted every change; the server's begins at 1. A tab that slept through the
+  save would have compared them, and the higher local number would have hidden a real write from another device. It uses the mark that the save left.
+- ⭐⭐ **The moments are counted and not chosen.** `test/savelist.mjs` runs one save undisturbed to count its steps, then one more for each step with an accident exactly there: the tab
+  dies before or after, the answer is lost, another tab adds, deletes, saves or ends, another device writes. Then every pair of a change and a death. A new step is covered on the
+  day it is added.
+- ⭐ **A guard that no test missed was the wrong guard.** One line could be taken out with every test green. It said "do not compare". It kept quiet about another device
+  too, and the right line compares with the right number.
+- Guards: `test/savelist.mjs`, `test/storage.mjs`, and `probe-save-list.mjs`: a real browser and the real server, the tab killed before and after each of the three requests, and an
+  empty browser that opens the chats with the 8 words on haamu's own screen.
+
+### D-210. ⭐⭐ The list of chats can live in one browser, and a change belongs to the copy it was made from
+
+**2026-12-31.** Part 3 of the easier start. Until a person saves the 8 words, haamu will keep the list of chats in their browser and put nothing on
+the server. The code for that list exists now. Nothing in the app uses it yet, so nobody meets it.
+
+- **The name of the record says who answers for the list.** The local list and the copy of a server's list are two records with two names. One record with a
+  mark inside would be shorter, and a damaged one could not say what it had been: a copy that costs one fetch, or the only list there is.
+- **The server is not asked either.** Not creating a list there was the rule. A question about one would already show the server an identity that
+  owns nothing, and the answer "not found" would look like a wrong KEY. One line in front of every request refuses it.
+- **A tab that wakes up late cannot bring anything back.** It changes the list that is on disk now, not the one it remembers, and where the list is gone it
+  writes nothing. Two tabs that write at the same moment both get in, with and without the browser's own locks.
+- **Three refusals wait for their sentences.** `test/copy.mjs` names them, and fails on the day the app starts to make such lists without them.
+- ⭐⭐ **An old fault of the live client was found on the way.** Two changes of one tab within a few milliseconds could lose the first on the server without a
+  conflict: the number that protects the list was read when the request left, and not when the copy was made. Nobody had reported it. Fixed, and
+  PROTOCOL §7.3.1 now says it.
+- ⭐ **A test that counts what was SENT fails on a busy machine; what matters is what the server TOOK.** One check in `test/e2e-pair.mjs` was red once in seven
+  runs for that reason.
+- Guards: `test/locallist.mjs` (nine of its guards were taken out one by one, and each time it failed), `probe-local-list.mjs` with two tabs in a real browser.
+
 ### D-209. ⭐⭐ The chat is stored before the pairing lets go of it
 
 **2026-12-31.** Found on paper while the next step was planned, confirmed by an outside review, and then measured in real browsers.
